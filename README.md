@@ -296,7 +296,7 @@ Amounts stay in Liquid Budget's scale-4 integers (`123400` = $12.34) until they'
 - **FIRE Forecast / Retirement Horizon** project month by month in today's dollars. Each month, invested money grows at the real rate ((1 + return) ÷ (1 + inflation) − 1), and the month's saving is added: budget surplus, plus money saved outside the budget, plus loan payments once each loan is paid off. The target is a year of spending ÷ withdrawal rate (or your multiple), plus what it takes to clear the loans still in your spending, bridged to Social Security when an age and amount are set. Balances are the sum of each account's transactions dated up to today.
 - **Goals:** "Your plan" runs each bucket forward month by month. A month gets the bucket's quick assign, or what's already assigned to that month if that's more ($0 records count as not assigned yet), plus scheduled transactions in the bucket. The quick assign works like this: a fixed amount; top-off and minimum refill to the amount; a target is spread over the months to its date; nothing while snoozed; an end amount stops it once the bucket holds that much. Whatever of this month's quick assign isn't assigned yet lands in the first projected month. Transfers between budget accounts don't move bucket money, so scheduled transfers aren't added. "Last 12 months" is the average month-over-month change over the last 12 complete months, including archived buckets still in the goal. "Needed per month" counts from next month through the target month, net of scheduled transactions.
 
-## Development
+## Development - LiquidBudget
 
 The extension is plain JavaScript with no build step and no dependencies.
 
