@@ -14,10 +14,12 @@
 
 ### Everywhere else
 - The FIRE Forecast and Goals pages keep your scroll position when you change a setting.
+- FIRE Forecast: "How much the assumptions matter" gives your own withdrawal rate and real return a column and a row of their own, so the highlighted cell is exactly your plan (it used to pick the nearest standard cell).
 - FIRE Forecast: a tidier growth-chart legend, and the page footer now uses the Toolkit's name.
+- Pacing: quick assign suggestions say "Ran out in 3 of 12 months" instead of "Ran out in 3 months".
 
 ### Repository
-- New README with screenshots from a demo budget, this changelog, tests for the Goals math (`tests/goals.test.js`), and a `.gitignore` that keeps `settings.json` out of git.
+- New README with screenshots from a demo budget (including each Pacing and FIRE Forecast card), this changelog, tests for the Goals math (`tests/goals.test.js`), and a `.gitignore` that keeps `settings.json` out of git.
 
 ## 0.29.0
 - The FIRE target counts loans as what it takes to clear them (the cheaper of the balance and the remaining fixed-dollar payments at your return), not 25× their payments.

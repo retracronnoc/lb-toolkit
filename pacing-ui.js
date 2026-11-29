@@ -1037,7 +1037,7 @@
     } else if (sg.action === 'raise') {
       lines.push(`Spent about ${money(sg.avgSpend, true)}/mo (in ${spentIn}), more than the ${money(sg.qa, true)} quick assign.`);
       if (sg.avgAssigned >= sg.qa * 1.1 && sg.avgAssigned > sg.qa + 10 * 10000) lines.push(`You've assigned about ${money(sg.avgAssigned, true)}/mo by hand to keep up.`);
-      if (sg.ranOut) lines.push(`Ran out in ${plural(sg.ranOut, 'month')}.`);
+      if (sg.ranOut) lines.push(`Ran out in ${sg.ranOut} of ${sg.n} months.`);
       else if (sg.endBalance < sg.startBalance - 20 * 10000) lines.push(`Balance fell from ${money(sg.startBalance, true)} to ${money(sg.endBalance, true)}.`);
     } else {
       lines.push(`Spent about ${money(sg.avgSpend, true)}/mo, less than the ${money(sg.qa, true)} quick assign.`);

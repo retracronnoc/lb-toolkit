@@ -5,55 +5,211 @@ A browser extension that adds pages, widgets and small tweaks to the [Liquid Bud
 > [!NOTE]
 > **Unofficial.** This project is not made, endorsed or supported by Liquid Budget. It only reads your data. It never changes your budget, and it only talks to liquidbudget.com.
 
-![FIRE Forecast page](docs/screenshots/fire-forecast.png)
+<table>
+<tr>
+<td width="50%"><a href="#fire-forecast"><img src="docs/screenshots/fire-forecast.png" alt="FIRE Forecast page"></a></td>
+<td width="50%"><a href="#pacing"><img src="docs/screenshots/pacing.png" alt="Pacing page"></a></td>
+</tr>
+<tr>
+<td align="center"><sub><a href="#fire-forecast">FIRE Forecast</a></sub></td>
+<td align="center"><sub><a href="#pacing">Pacing</a></sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="#goals"><img src="docs/screenshots/goals.png" alt="Goals page"></a></td>
+<td width="50%"><a href="#reports"><img src="docs/screenshots/cash-flow.png" alt="Cash Flow tab in Reports"></a></td>
+</tr>
+<tr>
+<td align="center"><sub><a href="#goals">Goals</a></sub></td>
+<td align="center"><sub><a href="#reports">Cash Flow in Reports</a></sub></td>
+</tr>
+</table>
 
-<sub>All screenshots use a made-up demo budget, shown with the Toolkit's Sunset theme unless noted.</sub>
+<sub>All screenshots use a made-up demo budget (mid-November), shown with the Toolkit's Sunset theme unless noted.</sub>
 
-**Contents:** [Tour](#tour) · [Features](#features) · [Install](#install) · [API token](#setup-developer-api-token) · [Settings across computers](#settings-across-computers) · [Privacy](#privacy) · [How the numbers work](#how-the-numbers-work) · [Development](#development) · [Changelog](CHANGELOG.md)
+**Contents:** [Pacing](#pacing) · [FIRE Forecast](#fire-forecast) · [Goals](#goals) · [Right-panel widgets](#right-panel-widgets) · [Reports](#reports) · [Themes and display](#themes-and-display) · [Install](#install) · [API token](#setup-developer-api-token) · [Settings across computers](#settings-across-computers) · [Privacy](#privacy) · [How the numbers work](#how-the-numbers-work) · [Development](#development) · [Changelog](CHANGELOG.md)
 
-## Tour
+## Pacing
 
-### Pacing
+A left-menu page (after Projections) about the current month: how your spending compares with your usual pace by the same day, what's still scheduled, which buckets will run out, how far your checking balance stretches until payday, and which quick assigns no longer match your spending. It counts every transaction dated this month, including pending and scheduled ones. Pacing reads your budget through the Developer API, so it needs a [read-only token](#setup-developer-api-token).
 
-How this month's spending compares with your usual pace by the same day, what's still scheduled, the buckets about to run out, and how far your checking balance stretches until next payday.
+### The month at a glance
 
-![Pacing page](docs/screenshots/pacing.png)
+![Pacing: verdict, month and spending bars, spent so far, still scheduled, projected month-end](docs/screenshots/pacing.png)
 
-### FIRE Forecast
+- **The verdict** (Calm, On track, Watch or Faster than usual) compares what you've spent so far with your **usual** range: the middle half of what you'd spent by the same day of the month over the last 6 months. It says it in plain words, for example "Spending is a little ahead of where it usually is by now. $4,442 spent by Nov 17 · 6% above your usual."
+- **Two bars** show how much of the month is gone next to how much of your money is: spent, still scheduled, and what the current pace adds, out of what you had this month.
+- **Spent so far** is net of refunds and reimbursements, so it matches Reports. Below it is your daily rate on everyday spending, and the all-categories figure when some categories are left out. **Still scheduled** lists transactions dated after today. **Projected month-end** shows where the month lands and how that compares with what you had.
+- **Categories** lets you leave out the ones that aren't day-to-day spending, such as savings and sinking funds, so the pace isn't skewed by a one-off transfer.
 
-A long-term forecast to financial independence built from your own budget: progress to FI, the date (and your age) you get there, coast FI, a growth-vs-target chart, what-if sliders, spending and savings-rate history, a debt payoff timeline and a sensitivity grid.
+### Spending through the month
 
-![FIRE Forecast: what-ifs and the spending retirement must cover](docs/screenshots/fire-forecast-details.png)
+![Spending through the month: actual, projected, usual range and last month](docs/screenshots/pacing-spending-chart.png)
 
-### Goals
+The running total of bucket spending for each day of the month. The shaded band is your usual range from the last 6 months, the grey line is last month, and the dashed line is the projection to month end. Scheduled transactions appear as circles on the day they're dated. In the projection, buckets you spend from often (groceries, dining) keep going at their current daily pace, while bills and one-offs only count what's scheduled.
 
-Goals made of any buckets, such as an Emergency Fund built from two reserve buckets. Each one shows progress and when you'll reach it on your quick-assign plan, at last year's pace or at an amount you pick. Add a target date to see what you need to put in each month and whether your plan covers it.
+### Running out
+
+![Running out: buckets projected to drop below $0 before month end](docs/screenshots/pacing-running-out.png)
+
+Buckets projected to drop below $0 before the month ends, most urgent first. For each one you see:
+
+- the balance now, what's scheduled, and what the current pace will add
+- where it ends the month, and the day it runs out
+- how this month compares with the usual, and how often it ran out in the last 3 months
+- a reason in plain words, such as "Already overspent · Faster than usual", or "Spending $49.49/day · Runs short most months: assign more?" for a bucket that ran out 3 of the last 3 months
+
+### Cash until next payday
+
+![Cash until the next paycheck: balance, bills and card payments day by day](docs/screenshots/pacing-cash.png)
+
+Follows the balance of the accounts you pay from (checking by default) day by day, from today up to the day before next month's first paycheck. That keeps first-of-the-month mortgage and loan payments in view without counting the paycheck. It includes bills, card payments, transfers to savings, loan payments and income. The verdict tells you how much you can spend from checking now without going below $0 before payday, and the lowest point and every transaction still to come are listed below it.
+
+### Suggested quick assign changes
+
+![Suggested quick assign changes with the reason for each](docs/screenshots/pacing-quick-assign.png)
+
+Compares each bucket's quick assign with what you actually spent from it over the last 6 or 12 full months, and suggests a change where the two have drifted apart. Each suggestion shows the average spend, a small bar chart of monthly spending against the quick assign (the dashed line, with months that ran out highlighted), the suggested amount and the reason. There are three kinds:
+
+| Kind | When | The reason reads like |
+|---|---|---|
+| **↑ Raise** | Average spending runs above the quick assign. | "Spent about $1,091/mo (in 12 of 12 months), more than the $900 quick assign. Ran out in 12 of 12 months." It also mentions when you've been topping it up by hand to keep up, or when the balance has been falling. |
+| **↓ Lower** | A fixed quick assign is well above what you spend, in a bucket you spend from at least half the months. | "Spent about $117/mo, less than the $180 quick assign. Balance grew from $1,135 to $1,894." Or, if you've been assigning less by hand, what you actually assign. |
+| **+ Set** | No quick assign, but you spend from the bucket almost every month. | "Spent from it in 10 of 12 months, about $73/mo, but it has no quick assign." |
+
+- Suggestions are rounded up to a tidy amount: to $5 under $100, $10 under $500, $25 under $2,000, then $50.
+- A change only shows if it's at least $20 or 15% of the quick assign.
+- Savings buckets, which rarely spend, are never told to lower. Top-off and minimum quick assigns only ever get a raise, since they just refill what was spent.
+- Recurring targets ($X every 12 months) are compared per month. One-off targets are skipped, because Liquid Budget works those out itself.
+- The header compares your quick assigns now with the total after these changes, next to your average income.
+- You can hide any suggestion. Nothing changes in your budget unless you update the quick assign in Liquid Budget yourself.
+
+## FIRE Forecast
+
+A long-term forecast to financial independence, built from your own budget data and shown in today's dollars by default (switch to **Nominal $** to see future dollars). Every assumption is on the page and saved per budget.
+
+### The headline and the growth chart
+
+![FIRE Forecast: progress to FI, FI date, tiles and the growth-vs-target chart](docs/screenshots/fire-forecast.png)
+
+- **Progress to FI**, with Lean FI (essentials only) and Fat FI (× 1.25) marked on the bar.
+- **The headline numbers:** what a safe withdrawal pays today, your spending and saving, your FI date (and age), coast FI (when growth alone would get you there if you stopped saving today), and the Lean and Fat FI dates.
+- **An on-track verdict** in plain words: "Saving 5,196/mo, with loan payments redirected to savings as each is paid off, reaches 872K around Jul 2031 (age 46). If you stopped saving today, growth alone would get you there by Jul 2037."
+- **Tiles:** invested, the FI target (for example "26.7× spending + 236K to clear loans"), how long the money would last if the income stopped, and the same with no growth.
+- **Growth vs. your FI target:** invested (keep saving) and coasting (stop saving today) against a target line that steps down when Social Security starts and as loans are paid off, plus the Lean FI target and any what-if scenario.
+
+### What if… and the spending retirement must cover
+
+![What-if sliders and spending by category](docs/screenshots/fire-forecast-details.png)
+
+- **What if…:** sliders to cut spending, save extra each month, or earn part-time income after FI. They show the scenario's FI date, target, monthly saving and coast date next to your base plan, and draw the scenario on the growth chart.
+- **Spending that retirement must cover:** spending stacked by category over the last 6, 12 or 24 months. The window you pick sets the FI target here and in the Retirement Horizon widget. The essentials average sets Lean FI, and a year-over-year figure shows the trend.
+
+### Savings rate
+
+![Savings rate history and the if-your-savings-rate-were table](docs/screenshots/fire-savings-rate.png)
+
+- **Monthly bars:** spent, loan principal, budget surplus saved and money saved outside the budget (payroll and employer contributions), with the savings rate on the right axis and its average for the window (6, 12 or 24 months).
+- **Count loan principal** treats the part of each loan payment that pays down principal as saving.
+- **If your savings rate were…** re-runs the plan 5 and 10 points either side of your rate, showing spending, saving, FI target, FI date and the difference. Each point moved from spending to saving counts twice: it lowers the target and raises what goes in every month.
+- **Stats:** savings rate, budget inflow, budget surplus and money saved outside the budget, all over the chosen window.
+
+### If the income stops
+
+![Runway: how long everything lasts with and without growth](docs/screenshots/fire-runway.png)
+
+How long everything you have (invested + cash − cards) would last at your retirement spending if the income stopped today, with real growth on what's left and with none.
+
+### Debt payoff timeline
+
+![Debt payoff timeline: balance, rate, scheduled payments and payoff date](docs/screenshots/fire-debt.png)
+
+- **Per loan:** balance, rate, the payments you've already scheduled, the monthly payment after that, the payoff date, and whether the payment is part of your spending.
+- **Scheduled transfers come first**, in the months they're dated. After that the payment is Liquid Budget's liability-projection payment (base + extra), or your average actual payment when none is set.
+- **In the FI target**, loans count as what it takes to clear them: the cheaper of the balance and the remaining payments at your return. They don't count as 25× their payments, since loan payments are fixed in dollars and they end.
+- **Once a loan is paid off**, its payment goes to saving in the projection.
+- **A home plan** in Assumptions can clear the mortgage with a windfall, or sell and move (rent or buy smaller) in a chosen year.
+
+### How much the assumptions matter
+
+![Sensitivity grid: FI date by withdrawal rate and real return](docs/screenshots/fire-sensitivity.png)
+
+Your FI date rests on two numbers nobody can know in advance: the withdrawal rate and the real return (after inflation). This grid re-runs the same plan across a range of each. Your own rate and return get a column and a row of their own, so the highlighted cell is exactly your plan.
+
+- **Reading across:** a higher withdrawal rate reaches FI sooner only because it lowers the bar. That's a choice about risk, not a faster route; 4% is the usual benchmark, and 3–3.5% is the safer end for an early or long retirement.
+- **Reading down:** what markets give you, which you can't control.
+
+The note under the grid gives the full range of dates. Treat your FI date as a range, and let the levers you control (spending and saving) do the work.
+
+### Assumptions
+
+<details>
+<summary>Show the Assumptions panel</summary>
+
+![Assumptions: withdrawal, growth, saving, you, your home, spending window, accounts and categories](docs/screenshots/fire-assumptions.png)
+
+</details>
+
+- **Withdrawal:** withdrawal rate, an optional FI multiple instead of the rate, and the Fat FI multiplier.
+- **Growth:** expected return and inflation. The real return they give drives everything.
+- **Saving:**
+  - money saved outside the budget, filled in from Liquid Budget's asset-projection contributions
+  - whether the budget surplus counts as invested
+  - whether loan payments go to saving once each loan is paid off
+- **You (optional):** age, target retirement age, Social Security or pension amount and starting age, and a one-time windfall with the year it arrives.
+- **Your home:** pay the mortgage off with the windfall, or sell and move in a chosen year. Set the sale price, selling costs, the home costs that stop and the new housing cost.
+- **Spending to average:** 6, 12 or 24 months.
+- **What counts:**
+  - which accounts are invested (others count as cash buffer)
+  - which categories count as retirement spending, and which are essential (for Lean FI)
+  - which buckets are really savings
+
+## Goals
+
+Goals made of any buckets, such as an Emergency Fund built from two reserve buckets, in the order you set with the ▲ ▼ buttons.
 
 ![Goals page](docs/screenshots/goals.png)
 
-### Right-panel widgets
+- **Progress and timing:** each goal shows a progress bar, the amount to go and when you'll get there.
+- **Project with** picks how that's worked out:
+  - **Your plan:** each bucket's quick assign, or what's already assigned to a coming month if that's more, plus scheduled transactions in those buckets.
+  - **Last 12 months:** the average monthly change.
+  - **Custom amount:** a monthly amount you pick.
+- **What to put in:** with a target date, the goal shows the monthly amount needed and whether your plan covers it, or how much it's short. Without one, it shows what it takes to finish in one or two years. The top of the page adds up what your plans put in and what goals with target dates need.
+- **Archived buckets** aren't counted. Their past balances stay in the 12-month history, and you can remove them from the card or the editor.
+- **Details:** each goal also has a 13-month history and projection chart and a per-bucket table with each quick assign.
+
+## Right-panel widgets
 
 <table>
 <tr>
 <td width="300" valign="top"><img src="docs/screenshots/budget-sidebar.png" width="290" alt="All Money Assigned with future months, Days of Buffer and Retirement Horizon in the right panel"></td>
 <td valign="top">
 
-- **All Money Assigned** gets a line for each coming month with money in it. Next month shows a bar and the amount still needed to fund its quick assigns.
-- **Days of Buffer**: how long your Liquid accounts would last at your recent spending.
-- **Retirement Horizon**: the FIRE Forecast headline numbers. It uses the same model and settings, so the two always agree.
-- Cards in the right panel can be dragged into any order.
+**Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet.
+
+**Days of Buffer.** How many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract card balances first. Needs the API token.
+
+**Retirement Horizon.** The FIRE Forecast headline: % to FI, invested vs. target, the safe withdrawal per month and per year, spending, saving rate, FI in, coasting, Lean FI, and how long your money would last if you stopped working. It uses the same model and settings as the page, so the two always agree. The cog opens the page's Assumptions.
+
+**Rearrange right panel.** Drag a card by the grip on its header, or focus the grip and use the arrow keys. The order is saved separately for the budget view and for a selected bucket. Budget Errors and Bucket Warning can stay pinned at the top.
 
 </td>
 </tr>
 </table>
 
-### Cash Flow in Reports
+Also on the budget screen:
 
-A Sankey chart of the month: income → budget → categories → buckets, with pending and scheduled amounts striped.
+- **Available includes upcoming:** a calendar-clock toggle in the Available column header takes later-this-month transactions out of each bucket's Available. Needs the API token.
+- **Highlight budget errors:** makes warning bars such as Budget Overdraft larger and tinted red.
+
+## Reports
 
 ![Cash Flow tab in Reports](docs/screenshots/cash-flow.png)
 
-### Themes and dark mode
+- **Cash Flow tab:** a Sankey chart of the month: income sources → Budget → categories → buckets. Pending and scheduled amounts are striped, and you can step between months.
+- **Include all transactions:** the Overview's Inflow and Outflow bars get a striped extension for this month's pending and scheduled transactions, and Monthly Net and the Liquid Budget total are updated to match.
+
+## Themes and display
 
 <table>
 <tr>
@@ -65,6 +221,12 @@ A Sankey chart of the month: income → budget → categories → buckets, with 
 <td align="center"><sub>Sunset, dark mode</sub></td>
 </tr>
 </table>
+
+- **Color themes:** Beach and Sunset palettes for the whole app, each with a light and a dark version that follow the app's light/dark switch. "App default" leaves Liquid Budget's own palette alone.
+- **Compact left menu:** tighter rows from Budget to Recurring Transactions.
+- **Hide Net Worth:** hides the Net Worth card in the sidebar.
+- **Hide currency symbol:** shows amounts everywhere without the $ (or your budget's currency symbol).
+- **Thicker month dividers:** a bolder line between months in transaction lists.
 
 ### Toolbar popup
 
@@ -80,39 +242,6 @@ Every feature has its own switch, and changes apply to open Liquid Budget tabs r
 </td>
 </tr>
 </table>
-
-## Features
-
-### Budget screen
-
-| Feature | What it does |
-|---|---|
-| **Pacing page** | A left-menu page (after Projections) about the current month. It counts every transaction dated this month, including pending and scheduled ones. A verdict banner (Calm, On track, Watch, Faster than usual) compares spending so far with your usual range by this day over the last 6 months. The cumulative spending chart shows that usual band and last month's line. The page also lists buckets projected to run out before month end, how each compares with its usual spend and how often it ran out recently, and everything still to come this month. "Spent so far" is net of refunds and reimbursements, so it matches Reports. |
-| **Cash until next payday** | On Pacing: follows the balance of the accounts you pay from (checking by default, archived accounts left out) day by day, from today up to the day before next month's first paycheck. That keeps first-of-the-month mortgage and loan payments in view without counting the paycheck. It includes card payments, transfers to savings, loan payments, bills and income, and shows a balance chart, the lowest point, how much you can spend from checking now and after payday, and every transaction still to come. |
-| **Quick assign suggestions** | At the bottom of Pacing. Compares each bucket's quick assign with what you actually spent over the last 6 or 12 months, and suggests raising, lowering or setting it. Each suggestion comes with a reason and a small bar chart of monthly spending. Savings buckets are never told to lower, and top-off or minimum quick assigns are only ever raised. Any suggestion can be hidden. |
-| **FIRE Forecast page** | A long-term forecast to financial independence built from your budget data:<br>• progress to FI with Lean / regular / Fat milestones<br>• what a safe withdrawal pays today<br>• your FI date (and age), coast-FI date and an on-track verdict<br>• a growth-vs-target chart in today's dollars (or nominal); its target line steps down when Social Security starts and as loans are paid off<br>• what-if sliders (cut spending, save more, part-time income)<br>• spending stacked by category over 6, 12 or 24 months<br>• savings-rate history and an "if your savings rate were" table<br>• how long everything would last if the income stopped, with and without growth<br>• a debt payoff timeline: scheduled transfers first, then Liquid Budget's liability-projection payment<br>• a withdrawal-rate × real-return sensitivity grid<br>• a one-time windfall and a home plan: clear the mortgage with the windfall, and/or sell and move (rent or buy smaller) in a chosen year<br><br>Loans count toward the FI target as what it takes to clear them: the cheaper of the balance and the remaining fixed-dollar payments at your return. They don't count as 25× their payments, since loan payments don't rise with inflation and they end. Every assumption is on the page and saved per budget: withdrawal rate, FI multiple, return, inflation, money saved outside the budget, age / retirement age / Social Security, which accounts count as invested, which categories count as spending and which are essential, and which buckets are really savings. |
-| **Goals page** | Saved goals made of any buckets, in the order you set with the ▲ ▼ buttons. Each goal shows a progress bar, the amount to go and when you'd get there. You choose how it's projected:<br>• **Your plan**: each bucket's quick assign, or what's already assigned to a coming month if that's more, plus scheduled transactions in those buckets<br>• **Last 12 months**: the average monthly change<br>• **Custom amount**: a monthly amount you pick<br><br>With a target date, a goal shows what you'd need to put in each month and whether your plan covers it. Without one, it shows what it takes to finish in one or two years. Archived buckets aren't counted (their past balances stay in the 12-month history), and you can remove them from the card or the editor. Each goal also has a 13-month history and projection chart and a per-bucket table with each quick assign. |
-| **Days of Buffer** | A right-panel widget: how many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract credit card balances first. |
-| **Retirement Horizon** | A right-panel widget with the FIRE Forecast page's headline numbers: % to FI, invested vs. target, the safe withdrawal per month and per year, saving rate, FI in, coasting, Lean FI, and how long your money would last if you stopped working. It uses the same model and settings as the page, so the figures always agree. The cog opens the page's Assumptions. |
-| **Future assigned months** | In All Money Assigned: one line per future month with money assigned, each showing the percentage of that month's quick assign goals already funded. Next month gets a progress bar and the amount still to assign before its goals are met, and it shows even when nothing has been assigned to it yet. |
-| **Available includes upcoming** | A calendar-clock toggle in the Available column header. While it's on, each bucket's Available has later-this-month transactions taken out. |
-| **Rearrange right panel** | Hover a right-panel card's header and drag the grip at its left to move the card, or focus the grip and use the arrow keys. This works for All Money Assigned, Overview, History and the Toolkit widgets. The order is saved separately for the budget view and for a selected bucket. Budget Errors and Bucket Warning stay pinned at the top (a setting). **Reset panel order** in settings puts the cards back. |
-| **Highlight budget errors** | Makes warning bars such as Budget Overdraft larger and tinted red. |
-
-### Reports
-
-| Feature | What it does |
-|---|---|
-| **Include all transactions** | The Overview's Inflow and Outflow bars get a striped extension for this month's pending and scheduled transactions. Monthly Net and the Liquid Budget total are updated to match. |
-| **Cash Flow tab** | A new Reports tab with a Sankey chart of the month: income sources → Budget → categories → buckets. Pending and scheduled amounts are striped, and you can step between months. |
-
-### Display
-
-- **Color themes**: Beach and Sunset palettes for the whole app, each with a light and a dark version that follow the app's light/dark switch. "App default" leaves Liquid Budget's own palette alone.
-- **Compact left menu**: tighter rows from Budget to Recurring Transactions.
-- **Hide Net Worth**: hides the Net Worth card in the sidebar.
-- **Hide currency symbol**: shows amounts everywhere without the $ (or your budget's currency symbol).
-- **Thicker month dividers**: a bolder line between months in transaction lists.
 
 ## Install
 

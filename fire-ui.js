@@ -734,13 +734,12 @@
     const table = el('table', { class: 'lbr-table' });
     table.append(el('thead', null, el('tr', null, [
       el('th', { html: 'Real return ↓<div class="lbr-muted" style="font-weight:500;text-transform:none;letter-spacing:0">what markets give you</div>' }),
-      ...m.wrs.map(w => el('th', { html: w + '%<div class="lbr-muted" style="font-weight:500;text-transform:none;letter-spacing:0">' + esc(RISK[w] || '') + '</div>' }))
+      ...m.wrs.map(w => el('th', { html: w + '%<div class="lbr-muted" style="font-weight:500;text-transform:none;letter-spacing:0">' + esc(RISK[w] || (w === m.wrMine ? 'yours' : '')) + '</div>' }))
     ])));
     const tb = el('tbody');
-    const closest = (arr, v) => arr.reduce((best, x, i) => Math.abs(x - v) < Math.abs(arr[best] - v) ? i : best, 0);
-    const hr = closest(m.rets, m.realAnnual * 100), hc = closest(m.wrs, Number(s.wr));
+    const hr = m.rets.indexOf(m.retMine), hc = m.wrs.indexOf(m.wrMine);
     m.rets.forEach((r, i) => {
-      const tr = el('tr', null, el('td', { text: r + '%' }));
+      const tr = el('tr', null, el('td', { text: r + '%' + (r === m.retMine ? ' (yours)' : '') }));
       m.wrs.forEach((w, j) => {
         const v = m.grid[i][j];
         const td = el('td', { text: v === null ? '—' : v === 0 ? 'now' : yrs(v), title: v === null ? `At ${r}% real return and a ${w}% withdrawal rate you don't reach FI within the horizon.` : `At ${r}% real return and a ${w}% withdrawal rate: ${v === 0 ? 'already there' : yrs(v) + ' · ' + fmtMonthDate(dateAfterMonths(v))}.` });
