@@ -29,8 +29,16 @@
   const hasChrome = () => typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync;
   async function syncGet(key, fallback) {
     if (hasChrome()) { try { const r = await chrome.storage.sync.get(key); if (r && r[key] !== undefined) return r[key]; } catch (e) { /* ignore */ } }
-    try { const v = localStorage.getItem('lbt:' + key); if (v) return JSON.parse(v); } catch (e) { /* ignore */ }
-    return fallback;
+    // Not in the extension's synced storage. It may still be in its local
+    // storage (a sync write that failed) or in this page's own copy (an older
+    // install, before the extension ID was pinned). Take it from there and put
+    // it back where it belongs, so backups and other computers see it too.
+    let found;
+    if (hasChrome()) { try { const r = await chrome.storage.local.get(key); if (r && r[key] !== undefined) found = r[key]; } catch (e) { /* ignore */ } }
+    if (found === undefined) { try { const v = localStorage.getItem('lbt:' + key); if (v) found = JSON.parse(v); } catch (e) { /* ignore */ } }
+    if (found === undefined) return fallback;
+    if (hasChrome()) { try { await chrome.storage.sync.set({ [key]: found }); } catch (e) { /* ignore */ } }
+    return found;
   }
   async function syncSet(obj) {
     for (const [k, v] of Object.entries(obj)) { try { localStorage.setItem('lbt:' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
@@ -304,11 +312,28 @@
     return el('label', { class: 'lbr-toggle' }, [inp, label]);
   };
 
+  /** After a render: draw the charts, then put the scroll back where it was (or keep an anchored goal card in place). */
+  function settle(scroll, keep) {
+    const anchor = state.anchor, forced = state.scrollTop; state.anchor = null; state.scrollTop = null;
+    const place = () => {
+      if (!scroll || !scroll.isConnected) return;
+      if (forced !== null && forced !== undefined) { scroll.scrollTop = forced; return; }
+      scroll.scrollTop = keep;
+      if (anchor) { const card = scroll.querySelector(`[data-goal="${anchor.id}"]`); if (card) scroll.scrollTop += card.getBoundingClientRect().top - anchor.top; }
+    };
+    place();
+    requestAnimationFrame(() => { drawCharts(); place(); });
+  }
+
   function renderPage() {
     const root = state.root; if (!root) return;
+    const page = activePage();
+    const old = root.querySelector('.lbr-scroll');
+    const keep = old && state.lastPage === page ? old.scrollTop : 0;
+    state.lastPage = page;
     root.innerHTML = '';
     if (globalThis.__lbrOpenAssumptions && state.settings) { globalThis.__lbrOpenAssumptions = false; if (!state.settings.assumptionsOpen) { state.settings.assumptionsOpen = true; store.set(state.budgetId, state.settings); } }
-    if (activePage() === 'goals') return renderGoalsPage(root);
+    if (page === 'goals') return settle(renderGoalsPage(root), keep);
     const header = el('div', { class: 'lbr-header' }, [
       el('h1', { text: 'FIRE Forecast' }),
       el('div', { class: 'lbr-header-right' }, [
@@ -335,8 +360,8 @@
     content.append(runwayCard(m, s));
     if (m.debts.length) content.append(debtCard(m, s));
     content.append(sensitivityCard(m, s));
-    content.append(el('div', { class: 'lbr-foot', text: 'Retirement Horizon for Liquid Budget (Unofficial) · projections are estimates in today\'s dollars unless "Nominal $" is selected · not financial advice' }));
-    requestAnimationFrame(() => drawCharts());
+    content.append(el('div', { class: 'lbr-foot', text: 'Toolkit for Liquid Budget (Unofficial) · projections are estimates in today\'s dollars unless "Nominal $" is selected · not financial advice' }));
+    settle(scroll, keep);
   }
 
   // ── Hero
@@ -368,12 +393,12 @@
     if (b.fiMonth === null) { cls = 'err'; badge = 'Not yet'; text = `At ${money(m.saving)}/mo saved and ${pct(m.realAnnual, 1)} real growth, your invested balance doesn't reach the ${compact(b.targetNow)} target within ${Math.round(b.horizon / 12)} years. Raising savings or lowering the spending counted as retirement spending moves this fastest.`; }
     else if (m.age && s.retireAge && m.age + b.fiMonth / 12 > Number(s.retireAge)) { cls = 'warn'; badge = 'Behind goal'; text = `Financial independence lands around ${fmtMonthDate(b.fiDate)} (age ${Math.round(m.age + b.fiMonth / 12)}), after your target of ${s.retireAge}. See the what-if sliders below for what closes the gap.`; }
     else if (b.fiMonth === 0) { badge = 'FI reached'; text = `Your invested ${compact(m.invested)} already covers ${money(m.spendFI)}/mo at a ${s.wr}% withdrawal rate. ${m.fat.fiMonth !== null && m.fat.fiMonth > 0 ? 'Fat FI arrives ' + fmtMonthDate(m.fat.fiDate) + '.' : ''}`; }
-    else text = `Saving ${money(m.saving)}/mo${m.windfallMonth !== null ? ` plus a ${compact(m.windfallAmount)} windfall in ${s.windfallYear}` : ''}${m.debts.some(d => d.inSpending && d.months !== null) && s.debtAware ? ', with loan payments redirected to savings as each is paid off,' : ''} reaches ${compact(b.targetAtFI)} around ${fmtMonthDate(b.fiDate)}${m.age ? ' (age ' + Math.round(m.age + b.fiMonth / 12) + ')' : ''}. If you stopped saving today, growth alone would get you there ${b.coastMonth !== null ? 'by ' + fmtMonthDate(b.coastDate) : 'never'}.`;
+    else text = `Saving ${money(m.saving)}/mo${m.windfallMonth !== null ? ` plus a ${compact(m.windfallAmount)} windfall in ${s.windfallYear}${m.plan.payoff ? ' that clears the mortgage' : ''}` : ''}${m.plan.sellMonth !== null ? `, selling the house in ${s.homeSellYear}` : ''}${m.debts.some(d => d.inSpending && d.months !== null) && s.debtAware ? ', with loan payments redirected to savings as each is paid off,' : ''} reaches ${compact(b.targetAtFI)} around ${fmtMonthDate(b.fiDate)}${m.age ? ' (age ' + Math.round(m.age + b.fiMonth / 12) + ')' : ''}. If you stopped saving today, growth alone would get you there ${b.coastMonth !== null ? 'by ' + fmtMonthDate(b.coastDate) : 'never'}.`;
     c.append(el('div', { class: 'lbr-verdict ' + cls }, [el('span', { class: 'lbr-verdict-badge', text: badge }), el('div', { class: 'lbr-verdict-text', text })]));
 
     const stats = el('div', { class: 'lbr-stats' });
     stats.append(stat('Invested', compact(m.invested), `${m.investedIds.size} accounts counted`, 'green'));
-    stats.append(stat('FI target', compact(b.targetNow), s.fiMultiple ? `${s.fiMultiple}× spending` : `${s.wr}% rule · ${(1 / m.wr).toFixed(1)}× spending`));
+    stats.append(stat('FI target', compact(b.targetNow), b.owedNow > 1 ? `${(s.fiMultiple ? Number(s.fiMultiple) : 1 / m.wr).toFixed(1)}× spending + ${compact(b.owedNow)} to clear loans` : (s.fiMultiple ? `${s.fiMultiple}× spending` : `${s.wr}% rule · ${(1 / m.wr).toFixed(1)}× spending`)));
     stats.append(stat('Money lasts', yrsMos(m.lastsGrowth), `if income stopped · ${pct(m.realAnnual, 1)} real growth on what's left`));
     stats.append(stat('With no growth', yrsMos(m.lastsNoGrowth), `${compact(m.total)} ÷ ${money(m.spendFI)}/mo, nothing earned on it`));
     c.append(stats);
@@ -407,6 +432,26 @@
       numField('One-time windfall', 'windfallAmount', '$', "Expected inheritance, sale, or bonus, in today's dollars. Added to invested when it arrives.", { step: 1000 }),
       numField('Arriving in year', 'windfallYear', '', 'Calendar year it lands (January). Leave blank to ignore.', { nullable: true, step: 1, placeholder: String(m.now.getFullYear() + 10) })
     ]));
+    if (m.mortgage || m.homeAsset) {
+      const mo = m.mortgage, hb = m.base;
+      const ends = hb.paidOffAt !== null ? `cleared by the windfall in ${fmtMonthDate(dateAfterMonths(hb.paidOffAt))}` : hb.movedAt !== null ? `cleared by the sale in ${fmtMonthDate(dateAfterMonths(hb.movedAt))}` : mo && mo.payoffDate ? `paid off ${fmtMonthDate(mo.payoffDate)} as scheduled` : 'not paid off within the projection';
+      const items = m.homeCostItems.map(x => `${esc(x.name)} ${money(x.monthly)}`).join(', ');
+      const saleHint = m.homeAsset ? `Blank = <b class="lbr-fg">${money(m.homeValue)}</b>, the ${esc(m.homeAsset.name)} balance in Liquid Budget, growing at its ${(m.apprAnnual * 100).toFixed(1)}% a year.` : 'No home account found in Liquid Budget; enter today\'s value.';
+      const clearedFirst = hb.paidOffAt !== null && hb.movedAt !== null && hb.paidOffAt <= hb.movedAt;
+      const saleLine = hb.saleNet !== null ? `<br>At the sale: about <b class="lbr-fg">${compact(hb.saleNet)}</b> after selling costs${mo && !clearedFirst ? ' and paying off the mortgage' : ''}, in today's dollars${m.plan.newCash ? `, less ${compact(m.plan.newCash)} into the next place` : ''}.` : '';
+      const payoffBox = el('input', { type: 'checkbox' }); payoffBox.checked = !!s.homePayoff; payoffBox.disabled = !mo;
+      payoffBox.addEventListener('change', () => update({ homePayoff: payoffBox.checked }));
+      g.append(col('Your home', [
+        mo ? el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: mo.name }), el('div', { class: 'lbr-hint', html: `${money(mo.balance)} at ${mo.rate}% · ${money(mo.payment)}/mo · ${ends}. In the target as what it takes to clear it (${compact(hb.owedNow)} today with your other loans), not 25× its payments.` })])]) : null,
+        mo ? el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { class: 'lbr-toggle' }, [payoffBox, 'Pay it off with the windfall']), el('div', { class: 'lbr-hint', html: m.windfallMonth !== null ? 'When the windfall arrives it clears the balance first; the rest is invested and the payment goes to saving.' : 'Set the one-time windfall (under You) to use this.' })])]) : null,
+        numField('Sell and move in', 'homeSellYear', '', 'Year you sell (January). Blank = staying put.', { nullable: true, step: 1, placeholder: String(m.now.getFullYear() + 8) }),
+        numField('Sale price today', 'homeSalePrice', '$', saleHint + saleLine, { nullable: true, step: 5000, placeholder: Math.round(m.homeValue) || '' }),
+        numField('Selling costs', 'homeSellCostPct', '%', 'Agent, closing costs and repairs.', { step: 0.5 }),
+        numField('Home costs that stop', 'homeCostsStop', '/mo', `Blank = <b class="lbr-fg">${money(m.homeCostsAuto)}</b>${items ? ` (${items})` : ''}. The mortgage is handled separately.`, { nullable: true, step: 10, placeholder: Math.round(m.homeCostsAuto) }),
+        numField('New housing cost', 'homeNewCost', '/mo', "Rent, or the smaller home's tax, insurance and upkeep, in today's dollars. Include any change in utilities.", { step: 25 }),
+        numField('Cash into the next home', 'homeNewCash', '$', '0 if you rent.', { step: 5000 }),
+      ].filter(Boolean)));
+    }
     g.append(col('Spending to average', [
       el('div', { class: 'lbr-field' }, [el('label', { text: 'Months of history' }), seg([6, 12, 24].map(v => ({ label: v + ' mo', value: v })), s.avgMonths, v => update({ avgMonths: v }))]),
       el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: 'Counts as spending' }), el('div', { class: 'lbr-hint', html: `The categories ticked below, less anything treated as savings: <b class="lbr-fg">${money(m.spendFI)}</b>/mo. Days of Buffer on the budget screen counts every outflow instead, so its figure differs by design.` })])])
@@ -487,7 +532,7 @@
     const legend = el('div', { class: 'lbr-legend', html:
       `<span><i class="line" style="background:${CH[0]}"></i>Invested (keep saving)</span>` +
       `<span><i class="line dash" style="color:${CH[2]}"></i>Coasting (stop saving today)</span>` +
-      `<span><i class="line" style="background:${CH[6]}"></i>FI target${m.ssMonth !== null ? ' (steps down when Social Security starts)' : ''}${s.debtAware && m.debts.some(d => d.inSpending && d.months !== null) ? ' (drops as loans are paid off)' : ''}</span>` +
+      `<span><i class="line" style="background:${CH[6]}"></i>FI target${(() => { const n = []; if (m.ssMonth !== null) n.push('steps down when Social Security starts'); if (s.debtAware && m.debts.some(d => d.inSpending && d.months !== null)) n.push('drops as loans are paid off'); return n.length ? ' (' + n.join(', and ') + ')' : ''; })()}</span>` +
       `<span><i class="line dash" style="color:${CH[7]}"></i>Lean FI target</span>` +
       (hasScen ? `<span><i class="line" style="background:${CH[1]}"></i>What-if scenario</span>` : '') });
     const box = chartBox(box => lineChart(box, {
@@ -507,7 +552,8 @@
         b.fiMonth !== null && b.fiMonth > 0 ? { i: b.fiMonth, y: inv[b.fiMonth], color: CH[0], label: 'FI ' + fmtMonthDate(b.fiDate) } : null,
         hasScen && sc.fiMonth !== null && sc.fiMonth > 0 && sc.fiMonth !== b.fiMonth ? { i: sc.fiMonth, y: scen[sc.fiMonth], color: CH[1], label: 'Scenario FI ' + fmtMonthDate(sc.fiDate) } : null,
         m.ssMonth !== null && m.ssMonth < n ? { i: m.ssMonth, y: tgt[m.ssMonth], color: CH[6], label: 'Soc. Security' } : null,
-        m.windfallMonth !== null && m.windfallMonth < n ? { i: m.windfallMonth, y: inv[m.windfallMonth], color: CH[2], label: 'Windfall ' + compact(m.windfallAmount) } : null
+        m.windfallMonth !== null && m.windfallMonth < n ? { i: m.windfallMonth, y: inv[m.windfallMonth], color: CH[2], label: (b.paidOffAt === m.windfallMonth ? 'Windfall clears mortgage' : 'Windfall ' + compact(m.windfallAmount)) } : null,
+        b.movedAt !== null && b.movedAt < n && b.movedAt !== m.windfallMonth ? { i: b.movedAt, y: inv[b.movedAt], color: CH[3], label: 'Sell & move' } : null
       ].filter(Boolean),
       bands: b.fiMonth !== null ? [{ from: b.fiMonth, to: n - 1, color: CH[0], opacity: .06 }] : []
     }));
@@ -675,8 +721,11 @@
     for (const d of m.debts) tb.append(el('tr', null, [el('td', { text: d.name }), el('td', { text: money(d.balance) }), el('td', { text: d.rate + '%' }), el('td', { text: d.scheduledTotal ? `${money(d.scheduledTotal)} · ${d.scheduledMonths} mo` : '—' }), el('td', { text: d.payment ? money(d.payment) + (d.projected ? '' : ' (avg)') : '—' }), el('td', { text: d.months !== null ? `${fmtMonthDate(d.payoffDate)} · ${yrs(d.months)}` : 'payment too small' }), el('td', { text: d.inSpending ? 'yes' : 'no' })]));
     table.append(tb);
     const freed = m.debts.filter(d => d.inSpending && d.months !== null).reduce((a, d) => a + d.payment, 0);
-    const note = el('div', { class: 'lbr-note', text: `"Scheduled" is the total of future-dated transfers into the loan already entered in Liquid Budget; they are applied in the months they're dated. After that, payments continue at the loan's Liquid Budget liability-projection payment (base + extra), or the average actual payment over months with activity when none is set. ${freed ? `Once everything is paid off, ${money(freed)}/mo of today's spending disappears — that alone lowers your FI target by ${compact(freed * 12 * m.multiple)}${s.debtAware ? ' and is already reflected in the projection.' : '. Turn on "Redirect loan payments" in Assumptions to include it.'}` : ''}` });
-    return card('Debt payoff timeline', 'Loans change the picture twice: each payoff lowers the spending retirement must cover, and frees the payment to be saved.', null, el('div', { class: 'lbr-card-body' }, [table, note]));
+    const note = el('div', { class: 'lbr-note', text: `"Scheduled" is the total of future-dated transfers into the loan already entered in Liquid Budget; they are applied in the months they're dated. After that, payments continue at the loan's Liquid Budget liability-projection payment (base + extra), or the average actual payment over months with activity when none is set. Loans in spending count toward the FI target as what it takes to clear them — the cheaper of the balance and the remaining payments at your return — because their payments are fixed in dollars and end. ${freed ? `Once they're paid off, ${money(freed)}/mo stops going out${s.debtAware ? ' and goes to saving in the projection.' : '. Turn on "Redirect loan payments" in Assumptions to send it to saving.'}` : ''}` });
+    const planNote = m.mortgage && (m.base.paidOffAt !== null || m.base.movedAt !== null)
+      ? el('div', { class: 'lbr-note', text: `With your home plan, ${m.mortgage.name} is ${m.base.paidOffAt !== null ? `cleared by the windfall in ${fmtMonthDate(dateAfterMonths(m.base.paidOffAt))}` : `cleared by the sale in ${fmtMonthDate(dateAfterMonths(m.base.movedAt))}`} rather than on the date above.` })
+      : null;
+    return card('Debt payoff timeline', 'Loans change the picture twice: each payoff lowers the spending retirement must cover, and frees the payment to be saved.', null, el('div', { class: 'lbr-card-body' }, [table, planNote, note]));
   }
 
   // ── Sensitivity
@@ -715,26 +764,58 @@
   }
 
 
-  // ───────────────────────────── goals: bucket balance series ─────────────────────────────
-  /** Per bucket: available today and end-of-month available for the last 13 months
-   *  (assignments + bucket activity, excluding on-budget↔on-budget transfers and future-dated transactions, no negative rollover). */
+  // ───────────────────────────── goals ─────────────────────────────
   async function saveGoals() { await store.setGoals(state.budgetId, state.goals); }
   const goalId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const signed = v => (v > 0.5 ? '+' : '') + money(v);
+  const ymLabel = s => { const [y, m] = String(s || '').slice(0, 7).split('-').map(Number); return y && m ? MONTHS[m - 1] + ' ' + y : ''; };
+  const howLong = n => n <= 0 ? 'this month' : n < 24 ? `${n} mo` : yrs(n);
+  const sumRange = (arr, a, b) => { let s = 0; for (let i = a; i <= b && i < arr.length; i++) s += arr[i]; return s; };
+  const niceUp = v => { const step = v < 100 ? 5 : v < 500 ? 10 : v < 2000 ? 25 : 50; return Math.ceil(v / step - 1e-9) * step; };
+
+  /** A bucket's quick assign in words: "4,000 / mo", "1,500 by Apr 2027", "keeps 500". */
+  function qaText(q, curKey) {
+    if (!q || q.disabled || !(q.amount > 0)) return 'none';
+    const amt = q.amount / SCALE, rec = Number(q.recurrenceMonths) || 0;
+    const end = q.endAmount != null && q.endAmount > 0 ? q.endAmount / SCALE : null;
+    let s;
+    if (q.type === 'TARGET') s = `${money(amt)} by ${ymLabel(q.target)}` + (rec >= 1 ? `, every ${rec} mo` : '');
+    else if (q.type === 'MINIMUM') s = `keeps ${money(end ? Math.min(amt, end) : amt)}`;
+    else if (q.topOff) s = `tops off to ${money(end ? Math.min(amt, end) : amt)}`;
+    else s = (rec > 1 ? `${money(amt)} every ${rec} mo` : `${money(amt)} / mo`) + (end ? ` up to ${money(end)}` : '');
+    if (q.snoozedUntil) {
+      const [y, m, d] = String(q.snoozedUntil).slice(0, 10).split('-').map(Number);
+      const k = y * 12 + (m - 1);
+      if (k > curKey || (k === curKey && d > 1)) s += ` · snoozed to ${MONTHS[m - 1]} ${y}`;
+    }
+    return s;
+  }
+
+  /** Remember where a goal card sits on screen so it stays put after re-rendering. */
+  const anchorGoal = id => { const me = state.root && state.root.querySelector(`[data-goal="${id}"]`); state.anchor = me ? { id, top: me.getBoundingClientRect().top } : null; };
+  async function patchGoal(g, patch) { anchorGoal(g.id); Object.assign(g, patch); renderPage(); await saveGoals(); }
+  async function moveGoal(id, dir) {
+    const i = state.goals.findIndex(g => g.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= state.goals.length) return;
+    anchorGoal(id);
+    [state.goals[i], state.goals[j]] = [state.goals[j], state.goals[i]];
+    renderPage(); await saveGoals();
+  }
 
   function renderGoalsPage(root) {
     const header = el('div', { class: 'lbr-header' }, [
       el('h1', { text: 'Goals' }),
       el('div', { class: 'lbr-header-right' }, [
-        el('button', { class: 'lbr-btn primary', text: '+ New goal', onclick: () => { state.goalEdit = { id: null, name: '', target: '', targetDate: '', bucketIds: [] }; renderPage(); } }),
+        el('button', { class: 'lbr-btn primary', text: '+ New goal', onclick: () => { state.goalEdit = { id: null, name: '', target: '', targetDate: '', bucketIds: [] }; state.scrollTop = 0; renderPage(); } }),
         el('button', { class: 'lbr-btn', html: (state.loading ? '<span class="lbr-spin"></span>' : '') + 'Refresh', onclick: () => ensureData(true) })
       ])
     ]);
     const scroll = el('div', { class: 'lbr-scroll' });
     const content = el('div', { class: 'lbr-content' });
     scroll.append(content); root.append(header, scroll);
-    if (state.error) { content.append(el('div', { class: 'lbr-card' }, el('div', { class: 'lbr-empty', text: 'Could not load budget data: ' + state.error }))); return; }
+    if (state.error) { content.append(el('div', { class: 'lbr-card' }, el('div', { class: 'lbr-empty', text: 'Could not load budget data: ' + state.error }))); return scroll; }
     const gm = state.goalsModel;
-    if (!gm) { content.append(el('div', { class: 'lbr-card' }, el('div', { class: 'lbr-empty', html: '<span class="lbr-spin"></span>Loading your budget…' }))); return; }
+    if (!gm) { content.append(el('div', { class: 'lbr-card' }, el('div', { class: 'lbr-empty', html: '<span class="lbr-spin"></span>Loading your budget…' }))); return scroll; }
     if (state.goalEdit) content.append(goalEditor(gm));
     const goals = state.goals || [];
     if (!goals.length && !state.goalEdit) {
@@ -742,18 +823,25 @@
     }
     if (goals.length) {
       const all = goals.map(g => goalStats(g, gm));
+      const open = all.filter(x => !x.reached);
+      // a bucket in two goals counts once in the planned total
+      const perBucket = {}; for (const x of all) for (const b of x.bs) perBucket[b.id] = x.plan.perBucket[b.id];
+      const planned = Object.values(perBucket).reduce((a, arr) => a + sumRange(arr, 1, 12) / 12, 0);
       const strip = el('div', { class: 'lbr-card' });
       const stats = el('div', { class: 'lbr-stats', style: 'border-top:0' });
-      stats.append(stat('Goals', String(goals.length), `${all.filter(x => x.progress >= 1).length} reached`));
-      stats.append(stat('Saved toward goals', compact(all.reduce((a, x) => a + x.current, 0)), `of ${compact(all.reduce((a, x) => a + x.target, 0))} targeted`, 'green'));
+      stats.append(stat('Saved toward goals', compact(all.reduce((a, x) => a + x.current, 0)), `of ${compact(all.reduce((a, x) => a + x.target, 0))} · ${goals.length} goal${goals.length === 1 ? '' : 's'}, ${all.length - open.length} reached`, 'green'));
       stats.append(stat('Still to go', compact(all.reduce((a, x) => a + x.remaining, 0)), 'across all goals'));
-      const pace = all.reduce((a, x) => a + x.avgChange, 0);
-      stats.append(stat('Combined pace', (pace >= 0 ? '+' : '') + money(pace) + '/mo', 'average of the last 12 months', pace < 0 ? 'lbr-neg' : null));
+      stats.append(stat('Your plan puts in', money(planned) + '/mo', 'average over the next 12 months'));
+      const dated = open.filter(x => x.neededPerMonth !== null && isFinite(x.neededPerMonth));
+      if (dated.length) {
+        const need = dated.reduce((a, x) => a + x.neededPerMonth, 0), short = dated.reduce((a, x) => a + (x.extraPerMonth || 0), 0);
+        stats.append(stat('Needed for target dates', money(need) + '/mo', short > 0.5 ? `your plan is ${money(short)}/mo short` : `your plan covers ${dated.length === 1 ? 'it' : 'them'}`, short > 0.5 ? 'lbr-warn' : null));
+      }
       strip.append(stats); content.append(strip);
     }
-    for (const g of goals) if (!state.goalEdit || state.goalEdit.id !== g.id) content.append(goalCard(g, gm));
-    content.append(el('div', { class: 'lbr-foot', text: 'Goals are stored locally in this browser (per budget). Progress = the current Available of the chosen buckets; pace = their average monthly change over the last 12 complete months.' }));
-    requestAnimationFrame(() => drawCharts());
+    goals.forEach((g, i) => { if (!state.goalEdit || state.goalEdit.id !== g.id) content.append(goalCard(g, gm, i, goals.length)); });
+    content.append(el('div', { class: 'lbr-foot', text: 'Progress = the current Available of the chosen buckets (archived buckets aren\'t counted). "Your plan" = each bucket\'s quick assign, or what you have already assigned to a coming month if that is more, plus scheduled transactions in those buckets; other spending isn\'t assumed. Transfers between your own accounts don\'t change bucket balances, so they aren\'t added. Goals sync with your other Toolkit settings.' }));
+    return scroll;
   }
 
   function goalEditor(gm) {
@@ -764,24 +852,37 @@
     const date = el('input', { class: 'lbr-input', type: 'month', value: e.targetDate || '' });
     const row = (label, input, hint) => el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: label }), hint ? el('div', { class: 'lbr-hint', text: hint }) : null]), input]);
     const form = el('div', { class: 'lbr-grid2' });
-    form.append(el('div', null, [row('Goal name', name), row('Target amount', el('div', { class: 'lbr-input-wrap' }, [target, el('span', { text: '$' })])), row('Target date (optional)', date, 'Shows what you would need to add per month to make it.')]));
+    form.append(el('div', null, [row('Goal name', name), row('Target amount', el('div', { class: 'lbr-input-wrap' }, [target, el('span', { text: '$' })])), row('Target date (optional)', date, 'Shows what you would need to put in each month to make it, and whether your plan gets there.')]));
     const picked = new Set(e.bucketIds);
     const pickWrap = el('div');
     pickWrap.append(el('div', { class: 'lbr-section-title', text: 'Buckets in this goal' }));
     const pickedTotal = el('div', { class: 'lbr-note', style: 'margin:0 0 8px' });
-    const refreshTotal = () => { const t = [...picked].reduce((a, id) => a + (gm.buckets[id] ? gm.buckets[id].available : 0), 0); pickedTotal.textContent = `${picked.size} bucket${picked.size === 1 ? '' : 's'} selected · ${money(t)} available today`; };
+    const refreshTotal = () => {
+      const live = [...picked].filter(id => gm.buckets[id] && !gm.buckets[id].archived);
+      const t = live.reduce((a, id) => a + gm.buckets[id].available, 0);
+      pickedTotal.textContent = `${live.length} bucket${live.length === 1 ? '' : 's'} selected · ${money(t)} available today`;
+    };
     refreshTotal();
     pickWrap.append(pickedTotal);
     const list = el('div', { class: 'lbr-picklist' });
+    const pickRow = (b, extraCls) => {
+      const info = gm.buckets[b.id];
+      const cb = el('input', { type: 'checkbox' }); cb.checked = picked.has(b.id);
+      cb.addEventListener('change', () => { cb.checked ? picked.add(b.id) : picked.delete(b.id); refreshTotal(); });
+      const qa = info ? qaText(info.qa, gm.curKey) : 'none';
+      return el('label', { class: 'lbr-check sub' + (extraCls ? ' ' + extraCls : '') }, [cb, el('span', null, [b.name, qa !== 'none' && !b.archived ? el('span', { class: 'lbr-qa', text: qa }) : null]), el('span', { class: 'lbr-amt', text: money(info ? info.available : 0) })]);
+    };
     for (const c of gm.catOrder) {
       const bks = gm.bucketOrder.filter(b => b.categoryId === c.id && !b.archived);
       if (!bks.length) continue;
       list.append(el('div', { class: 'lbr-pick-cat', text: c.name }));
-      for (const b of bks) {
-        const cb = el('input', { type: 'checkbox' }); cb.checked = picked.has(b.id);
-        cb.addEventListener('change', () => { cb.checked ? picked.add(b.id) : picked.delete(b.id); refreshTotal(); });
-        list.append(el('label', { class: 'lbr-check sub' }, [cb, el('span', { text: b.name }), el('span', { class: 'lbr-amt', text: money(gm.buckets[b.id].available) })]));
-      }
+      for (const b of bks) list.append(pickRow(b));
+    }
+    // archived buckets that are still in this goal, so they can be taken out
+    const arch = gm.bucketOrder.filter(b => b.archived && picked.has(b.id));
+    if (arch.length) {
+      list.append(el('div', { class: 'lbr-pick-cat', text: 'Archived · not counted (untick to remove)' }));
+      for (const b of arch) list.append(pickRow(b, 'lbr-archived'));
     }
     pickWrap.append(list);
     form.append(pickWrap);
@@ -793,10 +894,12 @@
       el('button', { class: 'lbr-btn', text: 'Cancel', onclick: () => { state.goalEdit = null; renderPage(); } }),
       el('button', { class: 'lbr-btn primary', text: e.id ? 'Save changes' : 'Save goal', onclick: async () => {
         const n = name.value.trim(), t = Number(target.value);
+        const ids = [...picked].filter(id => gm.buckets[id]);
         if (!n) { err.style.display = ''; err.textContent = 'Give the goal a name.'; return; }
         if (!(t > 0)) { err.style.display = ''; err.textContent = 'Enter a target amount above zero.'; return; }
-        if (!picked.size) { err.style.display = ''; err.textContent = 'Pick at least one bucket.'; return; }
-        const goal = { id: e.id || goalId(), name: n, target: t, targetDate: date.value || '', bucketIds: [...picked], created: e.created || Date.now() };
+        if (!ids.some(id => !gm.buckets[id].archived)) { err.style.display = ''; err.textContent = 'Pick at least one bucket that isn\'t archived.'; return; }
+        const old = state.goals.find(g => g.id === e.id) || {};
+        const goal = Object.assign({}, old, { id: e.id || goalId(), name: n, target: t, targetDate: date.value || '', bucketIds: ids, created: old.created || Date.now() });
         const i = state.goals.findIndex(g => g.id === goal.id); if (i >= 0) state.goals[i] = goal; else state.goals.push(goal);
         state.goalEdit = null; await saveGoals(); renderPage();
       } })
@@ -805,69 +908,138 @@
     return card(e.id ? 'Edit goal' : 'New goal', null, null, body);
   }
 
-  function goalCard(g, gm) {
+  /** The one-line estimate for the projection the goal uses. */
+  function etaPhrase(st) {
+    if (st.reached) return 'goal reached';
+    if (st.mode === 'plan') return st.plan.months !== null ? `${fmtMonthDate(st.plan.eta)} on your plan` : st.plan.has ? `your plan levels off at ${money(st.plan.level)}` : 'no quick assign to project';
+    if (st.mode === 'custom') return `${fmtMonthDate(st.customEta)} at ${money(st.monthly)}/mo`;
+    return st.histMonths !== null ? `${fmtMonthDate(st.histEta)} at last year's pace` : st.avgChange < 0 ? 'moving away from it at last year\'s pace' : 'no progress last year to go on';
+  }
+
+  function goalCard(g, gm, idx, count) {
     const st = goalStats(g, gm);
-    const c = el('div', { class: 'lbr-card lbr-goal' });
+    const c = el('div', { class: 'lbr-card lbr-goal', 'data-goal': g.id });
     const head = el('div', { class: 'lbr-card-head' });
-    head.append(el('div', null, [el('h3', { text: g.name }), el('div', { class: 'lbr-muted lbr-small', text: st.bs.map(b => b.name).join(' · ') || 'no buckets' })]));
+    head.append(el('div', null, [el('h3', { text: g.name }), el('div', { class: 'lbr-muted lbr-small', text: st.bs.map(b => b.name).join(' · ') || 'no active buckets' })]));
+    const collapsed = g.collapsed !== false; // details are folded away unless opened
     head.append(el('div', { class: 'lbr-controls' }, [
-      st.progress >= 1 ? el('span', { class: 'lbr-pill lbr-pill-ok', text: 'Reached' }) : null,
-      el('button', { class: 'lbr-btn sm', text: 'Edit', onclick: () => { state.goalEdit = Object.assign({}, g, { target: String(g.target) }); renderPage(); const sc = $('.lbr-scroll', state.root); if (sc) sc.scrollTop = 0; } })
+      st.reached ? el('span', { class: 'lbr-pill lbr-pill-ok', text: 'Reached' }) : null,
+      count > 1 ? el('div', { class: 'lbr-order' }, [
+        el('button', { class: 'lbr-btn sm lbr-icon-btn', title: 'Move up', 'aria-label': `Move ${g.name} up`, disabled: idx === 0 ? '' : null, html: '&#9650;', onclick: () => moveGoal(g.id, -1) }),
+        el('button', { class: 'lbr-btn sm lbr-icon-btn', title: 'Move down', 'aria-label': `Move ${g.name} down`, disabled: idx === count - 1 ? '' : null, html: '&#9660;', onclick: () => moveGoal(g.id, 1) })
+      ]) : null,
+      el('button', { class: 'lbr-btn sm lbr-goal-toggle', html: (collapsed ? '▸' : '▾') + ' Details', 'aria-expanded': String(!collapsed), onclick: () => patchGoal(g, { collapsed: !collapsed }) }),
+      el('button', { class: 'lbr-btn sm', text: 'Edit', onclick: () => { state.goalEdit = Object.assign({}, g, { target: String(g.target) }); state.scrollTop = 0; renderPage(); } })
     ]));
     c.append(head);
+
     const body = el('div', { class: 'lbr-card-body' });
-    const collapsed = g.collapsed !== false; // details are folded away unless opened
     const top = el('div', { class: 'lbr-goal-top' + (collapsed ? ' lbr-goal-top-only' : '') });
     const left = el('div');
     left.append(el('div', { class: 'lbr-goal-amounts', html: `<b>${money(st.current)}</b><span class="lbr-muted"> of ${money(st.target)}</span><span class="lbr-goal-pct">${pct(st.progress)}</span>` }));
-    left.append(el('div', { class: 'lbr-progress lbr-progress-lg' + (st.progress >= 1 ? ' done' : '') }, [el('span', { style: `width:${clamp(st.progress * 100, 0, 100)}%` })]));
-    const paceText = st.progress >= 1 ? 'goal reached' : st.monthsToGo === null ? (st.avgChange < 0 ? 'moving away from the goal' : 'no progress to extrapolate') : `${fmtMonthDate(st.etaDate)} at this pace`;
-    left.append(el('div', { class: 'lbr-milestones' }, [el('span', { text: money(st.remaining) + ' to go · ' + paceText }), el('span', { text: st.avgChange !== 0 ? `${st.avgChange > 0 ? '+' : ''}${money(st.avgChange)}/mo over the last 12 months` : 'no change over the last 12 months' })]));
+    left.append(el('div', { class: 'lbr-progress lbr-progress-lg' + (st.reached ? ' done' : '') }, [el('span', { style: `width:${clamp(st.progress * 100, 0, 100)}%` })]));
+    const paceNote = st.mode === 'plan' ? (st.plan.has ? `${money(st.plan.avg12)}/mo planned` : 'no quick assign set')
+      : st.mode === 'custom' ? `${money(st.monthly)}/mo (your amount)`
+      : st.avgChange !== 0 ? `${signed(st.avgChange)}/mo over the last 12 months` : 'no change over the last 12 months';
+    const dateNote = !st.reached && st.monthsToDate > 0 && isFinite(st.neededPerMonth) ? `needs ${money(st.neededPerMonth)}/mo to make ${ymLabel(g.targetDate)}` : null;
+    left.append(el('div', { class: 'lbr-milestones' }, [
+      el('span', { text: (st.reached ? '' : money(st.remaining) + ' to go · ') + etaPhrase(st) }),
+      collapsed ? el('span', { text: dateNote || paceNote }) : null // open, the list beside it says the rest
+    ]));
     top.append(left);
-    const detailsBtn = el('button', { class: 'lbr-btn sm lbr-goal-toggle', html: (collapsed ? '▸' : '▾') + ' Details', 'aria-expanded': String(!collapsed), onclick: async () => { g.collapsed = !collapsed; await saveGoals(); renderPage(); } });
-    if (collapsed) { body.append(top); c.append(body); c.querySelector('.lbr-controls').prepend(detailsBtn); return c; }
-    c.querySelector('.lbr-controls').prepend(detailsBtn);
+    if (collapsed) { body.append(top); c.append(body); return c; }
+
+    // what it takes, under each way of projecting it
     const kv = el('div', { class: 'lbr-kv' });
     const row = (k, v, cls) => kv.append(el('span', { text: k }), el('span', { class: 'lbr-dots' }), el('span', { class: 'lbr-val' + (cls ? ' ' + cls : ''), text: v }));
-    if (st.progress >= 1) row('Status', 'Goal reached', 'lbr-pos');
-    else if (st.monthsToGo === null) row('At this pace', st.avgChange < 0 ? 'moving away from the goal' : 'no progress to extrapolate', 'lbr-neg');
-    else row('At this pace', `${yrs(st.monthsToGo)} · ${fmtMonthDate(st.etaDate)}`, 'lbr-pos');
-    if (st.targetDate) {
-      row('Target date', fmtMonthDate(st.targetDate) + (st.monthsToDate > 0 ? ` · ${yrs(st.monthsToDate)}` : st.monthsToDate === 0 ? ' · this month' : ' · passed'));
-      if (st.progress < 1 && st.neededPerMonth !== null) row('Needed per month', isFinite(st.neededPerMonth) ? money(st.neededPerMonth) : '—', isFinite(st.neededPerMonth) && st.neededPerMonth > st.avgChange ? 'lbr-warn' : 'lbr-pos');
-      if (st.progress < 1 && st.monthsToGo !== null && st.monthsToDate > 0) row('Pace vs. date', st.monthsToGo <= st.monthsToDate ? `on track · ${yrs(st.monthsToDate - st.monthsToGo)} early` : `${yrs(st.monthsToGo - st.monthsToDate)} late at this pace`, st.monthsToGo <= st.monthsToDate ? 'lbr-pos' : 'lbr-warn');
+    if (st.reached) row('Status', 'Goal reached', 'lbr-pos');
+    if (!st.plan.has) row('On your plan', 'no quick assign set', 'lbr-muted');
+    else if (!st.reached) row('On your plan', st.plan.months !== null ? `${fmtMonthDate(st.plan.eta)} · ${howLong(st.plan.months)}` : `levels off at ${money(st.plan.level)}`, st.plan.months !== null ? 'lbr-pos' : 'lbr-warn');
+    if (st.plan.has) row('Plan puts in', `${money(st.plan.avg12)}/mo`);
+    if (!st.reached) {
+      row('At last year\'s pace', st.histMonths !== null ? `${fmtMonthDate(st.histEta)} · ${howLong(Math.ceil(st.histMonths))}` : st.avgChange < 0 ? `moving away (${signed(st.avgChange)}/mo)` : 'no progress last year', st.histMonths !== null ? null : 'lbr-muted');
+      if (st.monthly) row(`At ${money(st.monthly)}/mo`, `${fmtMonthDate(st.customEta)} · ${howLong(st.customMonths)}`);
     }
-    row('Buckets', String(st.bs.length));
+    if (st.targetDate) {
+      row('Target date', fmtMonthDate(st.targetDate) + (st.monthsToDate > 0 ? ` · ${howLong(st.monthsToDate)}` : st.monthsToDate === 0 ? ' · this month' : ' · passed'));
+      if (!st.reached && st.neededPerMonth !== null) row('Needed per month', isFinite(st.neededPerMonth) ? money(st.neededPerMonth) : '—', st.plan.has && st.extraPerMonth > 0.5 ? 'lbr-warn' : null);
+      if (!st.reached && st.monthsToDate > 0 && st.plan.has) {
+        if (st.extraPerMonth > 0.5) row('Plan vs. date', `${money(st.extraPerMonth)}/mo short`, 'lbr-warn');
+        else row('Plan vs. date', st.plan.months !== null && st.plan.months < st.monthsToDate ? `on track · ${howLong(st.monthsToDate - st.plan.months)} early` : 'on track', 'lbr-pos');
+      }
+    } else if (!st.reached) {
+      row('To finish in 1 year', `${money(st.needIn12)}/mo`);
+      row('To finish in 2 years', `${money(st.needIn24)}/mo`);
+    }
     top.append(kv);
     body.append(top);
+
+    // which projection the headline and chart use
+    const selected = g.pace === 'custom' ? 'custom' : st.mode;
+    const paceRow = el('div', { class: 'lbr-goal-pace' }, [
+      el('span', { class: 'lbr-muted lbr-small', text: 'Project with' }),
+      seg([{ label: 'Your plan', value: 'plan' }, { label: 'Last 12 months', value: 'history' }, { label: 'Custom amount', value: 'custom' }], selected, v => {
+        if (v !== 'custom') return patchGoal(g, { pace: v });
+        const suggest = g.monthly || niceUp(isFinite(st.neededPerMonth) && st.neededPerMonth > 0 ? st.neededPerMonth : st.plan.avg12 > 0 ? st.plan.avg12 : Math.max(st.needIn12 || 0, 100));
+        patchGoal(g, { pace: 'custom', monthly: suggest });
+      })
+    ]);
+    if (selected === 'custom') {
+      const inp = el('input', { class: 'lbr-input', type: 'number', min: '0', step: '25', value: g.monthly || '' });
+      inp.addEventListener('change', () => patchGoal(g, { monthly: Number(inp.value) > 0 ? Number(inp.value) : null }));
+      paceRow.append(el('div', { class: 'lbr-input-wrap' }, [inp, el('span', { text: '$ / mo' })]));
+    }
+    if (!st.reached) body.append(paceRow);
+
+    if (st.archived.length || st.missing.length) {
+      const names = st.archived.map(b => b.name + (Math.abs(b.available) >= 0.5 ? ` (${money(b.available)} still in it)` : ''));
+      const parts = [];
+      if (names.length) parts.push(`Archived, not counted: ${names.join(', ')}. ${names.length === 1 ? 'Its' : 'Their'} past balances stay in the 12-month history, so money you moved from ${names.length === 1 ? 'it' : 'them'} into this goal's other buckets doesn't look like a drop.`);
+      if (st.missing.length) parts.push(`${st.missing.length} bucket${st.missing.length === 1 ? ' no longer exists' : 's no longer exist'}.`);
+      body.append(el('div', { class: 'lbr-note lbr-goal-arch' }, [
+        el('span', { text: parts.join(' ') + ' ' }),
+        el('button', { class: 'lbr-link', text: 'Remove from goal', onclick: () => patchGoal(g, { bucketIds: g.bucketIds.filter(id => gm.buckets[id] && !gm.buckets[id].archived) }) })
+      ]));
+    }
+
     // history + projection chart
-    const histN = 13, projN = st.monthsToGo !== null && isFinite(st.monthsToGo) && st.progress < 1 ? Math.min(60, Math.ceil(st.monthsToGo)) : 0;
+    const histN = 13;
+    const selMonths = st.monthsToGo;
+    const projN = st.reached ? 0 : selMonths !== null && isFinite(selMonths) ? Math.min(60, Math.max(selMonths, st.monthsToDate > 0 ? Math.min(st.monthsToDate, 60) : 0, 6)) : 24;
+    const at = i => st.mode === 'plan' ? st.plan.totals[i] : st.mode === 'custom' ? st.current + st.monthly * i : Math.max(0, st.current + st.avgChange * i);
     const n = histN + projN;
-    const hist = st.series.concat(Array(projN).fill(NaN));
-    const proj = Array(histN - 1).fill(NaN).concat([st.series[12]]).concat(Array.from({ length: projN }, (_, i) => st.series[12] + st.avgChange * (i + 1)));
+    const hist = st.series.slice(0, 12).concat([st.current]).concat(Array(projN).fill(NaN));
+    const proj = Array(histN - 1).fill(NaN).concat(Array.from({ length: projN + 1 }, (_, i) => at(i)));
     const tgtLine = Array(n).fill(st.target);
-    const legend = el('div', { class: 'lbr-legend', html: `<span><i class="line" style="background:${CH[0]}"></i>Available in these buckets</span>${projN ? `<span><i class="line dash" style="color:${CH[0]}"></i>At current pace</span>` : ''}<span><i class="line" style="background:${CH[6]}"></i>Target</span>` });
+    const projName = st.mode === 'plan' ? 'On your plan' : st.mode === 'custom' ? `At ${money(st.monthly)}/mo` : "At last year's pace";
+    const legend = el('div', { class: 'lbr-legend', html: `<span><i class="line" style="background:${CH[0]}"></i>Available in these buckets</span>${projN ? `<span><i class="line dash" style="color:${CH[0]}"></i>${esc(projName)}</span>` : ''}<span><i class="line" style="background:${CH[6]}"></i>Target</span>` });
     const mon = k => MONTHS[((k % 12) + 12) % 12];
+    const markers = [];
+    if (projN && selMonths !== null && selMonths <= projN) markers.push({ i: histN - 1 + selMonths, y: st.target, color: CH[0], label: 'Goal ' + fmtMonthDate(st.etaDate) });
+    if (projN && st.monthsToDate > 0 && st.monthsToDate <= projN) markers.push({ i: histN - 1 + st.monthsToDate, y: st.target, color: CH[6], label: selMonths !== null && Math.abs(selMonths - st.monthsToDate) < 4 ? '' : 'Target date' });
     const box = chartBox(box => lineChart(box, {
       n, height: 170,
       series: [
         { name: 'Available', color: CH[0], values: hist, area: true, width: 2.25 },
-        ...(projN ? [{ name: 'Projected', color: CH[0], values: proj, dash: '4 4', width: 1.5 }] : []),
+        ...(projN ? [{ name: projName, color: CH[0], values: proj, dash: '4 4', width: 1.5 }] : []),
         { name: 'Target', color: CH[6], values: tgtLine, width: 1.5 }
       ],
       xLabel: i => { const k = gm.curKey - 12 + i; const mm = ((k % 12) + 12) % 12; return mm === 0 ? mon(k) + ' ' + String(Math.floor(k / 12)).slice(2) : (mm % 3 === 0 ? mon(k) : ''); },
       xTitle: i => { const k = gm.curKey - 12 + i; return mon(k) + ' ' + Math.floor(k / 12) + (i === 12 ? ' (today)' : i > 12 ? ' (projected)' : ''); },
-      yFmt: compact, yTip: v => money(v), todayIndex: 12,
-      markers: projN && st.etaDate ? [{ i: n - 1, y: st.target, color: CH[0], label: 'Goal ' + fmtMonthDate(st.etaDate) }] : []
+      yFmt: compact, yTip: v => money(v), todayIndex: 12, markers
     }));
     body.append(legend, box);
-    if (st.bs.length > 1) {
-      const tbl = el('table', { class: 'lbr-table', style: 'margin-top:12px' });
-      tbl.append(el('thead', null, el('tr', null, [el('th', { text: 'Bucket' }), el('th', { text: 'Available' }), el('th', { text: 'Share' }), el('th', { text: '12-mo change' }), el('th', { text: 'Avg / mo' })])));
-      const tb = el('tbody');
-      for (const b of st.bs) { const ch = b.series[11] - b.series[0]; tb.append(el('tr', null, [el('td', { text: b.name }), el('td', { text: money(b.available) }), el('td', { text: st.current > 0 ? pct(b.available / st.current) : '—' }), el('td', { text: (ch >= 0 ? '+' : '') + money(ch), class: ch < 0 ? 'lbr-neg' : '' }), el('td', { text: (ch >= 0 ? '+' : '') + money(ch / 11) })])); }
-      tbl.append(tb); body.append(tbl);
+
+    // the buckets, with their quick assigns
+    const tbl = el('table', { class: 'lbr-table', style: 'margin-top:12px' });
+    tbl.append(el('thead', null, el('tr', null, [el('th', { text: 'Bucket' }), el('th', { text: 'Available' }), el('th', { text: 'Quick assign' }), el('th', { text: 'Plan / mo' }), el('th', { text: '12-mo change' })])));
+    const tb = el('tbody');
+    for (const b of st.bs) {
+      const ch = b.series[11] - b.series[0];
+      const per = sumRange(st.plan.perBucket[b.id] || [], 1, 12) / 12;
+      tb.append(el('tr', null, [el('td', { text: b.name }), el('td', { text: money(b.available) }), el('td', { class: 'lbr-muted', text: qaText(b.qa, gm.curKey) }), el('td', { text: per > 0.5 ? money(per) : '—' }), el('td', { text: signed(ch), class: ch < 0 ? 'lbr-neg' : '' })]));
     }
+    tbl.append(tb); body.append(tbl);
     c.append(body);
     return c;
   }

@@ -12,8 +12,8 @@ html.lbr-active nav a.bg-sidebar-primary:not([id^=lbr-nav]) {
 .lbr-header h1 { font-size: 16px; font-weight: 600; margin: 0; }
 .lbr-header-right { display: flex; gap: 8px; align-items: center; }
 
-.lbr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.lbr-content { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; display: flex; flex-direction: column; gap: 16px; }
+.lbr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none; }
+.lbr-content { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; } /* same as Pacing: fills the width */
 
 .lbr-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius, 10px); box-shadow: 0 1px 2px rgba(0,0,0,.04); overflow: hidden; }
 .lbr-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 8px; flex-wrap: wrap; }
@@ -150,3 +150,13 @@ html.lbr-active nav a.bg-sidebar-primary:not([id^=lbr-nav]) {
 .lbr-progress.done > span { background: hsl(var(--success, var(--primary))); }
 .lbr-goal-top-only { margin-bottom: 0; grid-template-columns: 1fr; }
 .lbr-goal-toggle { min-width: 84px; }
+/* goals: reorder, projection picker, archived note */
+.lbr-order { display: inline-flex; gap: 2px; }
+.lbr-icon-btn { width: 30px; padding: 0; justify-content: center; font-size: 10px; line-height: 1; }
+.lbr-btn[disabled] { opacity: .35; cursor: default; pointer-events: none; }
+.lbr-goal-pace { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 12px; }
+.lbr-goal-arch { margin: 0 0 12px; }
+.lbr-link { border: 0; background: none; padding: 0; font: inherit; color: hsl(var(--primary)); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.lbr-qa { font-size: 11px; color: hsl(var(--muted-foreground)); margin-left: 8px; }
+.lbr-check.lbr-archived > span:nth-child(2) { color: hsl(var(--muted-foreground)); font-style: italic; }
+.lbr-goal .lbr-table td.lbr-muted { font-size: 12px; }

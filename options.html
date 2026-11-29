@@ -93,6 +93,28 @@
   <p class="hint block">Pacing reads your budget through Liquid Budget's Developer API. Create a <b>read-only</b> token (<code>lbro_</code>) under Developer → API Tokens. The token stays in this browser's extension storage and is only sent to liquidbudget.com.
     <button id="showToken" class="link">Show</button></p>
 
+  <h2>Settings across computers</h2>
+  <p class="hint block">Everything the Toolkit keeps — feature switches, colour theme, Days of Buffer settings, panel order, Pacing's category choice, and your FIRE Forecast assumptions and Goals — can travel as one file. Brave does not sync extension data between computers, so the file is how settings get there.</p>
+
+  <h3 style="font-size:14px;margin:14px 0 2px">In the extension's own folder</h3>
+  <p class="hint block">If this folder sits in Google Drive or another synced drive, save the settings as <code>settings.json</code> beside <code>manifest.json</code>. The drive carries it to your other computers, and each one picks it up the next time you reload the extension there — no files to move by hand. Pick that folder the first time; after that it is one click. Save from one computer only: the newest file replaces what the others have.</p>
+  <div class="row">
+    <button type="button" id="saveToFolder">Save to the extension folder</button>
+    <button type="button" id="pickFolderFile" class="link">Choose a different file</button>
+    <button type="button" id="reloadFromFolder" class="link">Read it now</button>
+  </div>
+  <p class="hint" id="folderFileName"></p>
+
+  <h3 style="font-size:14px;margin:14px 0 2px">As a file you move yourself</h3>
+  <div class="row">
+    <button type="button" id="exportSettings">Download settings file</button>
+    <button type="button" id="importSettings">Load settings file…</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden />
+  </div>
+  <label><input type="checkbox" id="includeToken" /> Include the API token in the file</label>
+  <p class="hint">Leave this off if the file might be seen by anyone else; the token is read-only but it still reaches your budget. With it off, paste the token in by hand on each computer.</p>
+  <div id="backupStatus"></div>
+
   <div id="status"></div>
   <script src="options.js"></script>
 </body>

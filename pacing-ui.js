@@ -253,15 +253,23 @@
     });
   }
 
+  // Kept in sync storage so the category choice travels with the rest of the
+  // settings; older installs stored it locally, so that is still read once.
+  async function allPrefs() {
+    const synced = (await chrome.storage.sync.get(PREFS_KEY))[PREFS_KEY];
+    if (synced) return synced;
+    return (await chrome.storage.local.get(PREFS_KEY))[PREFS_KEY] || {};
+  }
+
   async function getPrefs(budgetId) {
-    const all = (await chrome.storage.local.get(PREFS_KEY))[PREFS_KEY] || {};
+    const all = await allPrefs();
     return { hiddenCats: [], ...(all[budgetId] || {}) };
   }
 
   async function savePrefs() {
-    const all = (await chrome.storage.local.get(PREFS_KEY))[PREFS_KEY] || {};
+    const all = await allPrefs();
     all[view.budgetId] = { ...(all[view.budgetId] || {}), ...view.prefs };
-    await chrome.storage.local.set({ [PREFS_KEY]: all });
+    await chrome.storage.sync.set({ [PREFS_KEY]: all });
   }
 
   async function load() {
@@ -503,7 +511,7 @@
     const pct = (v) => `${Math.max(0, (v / scale) * 100).toFixed(2)}%`;
     const schedSeg = Math.max(0, scheduledNet);
     const bar = h('div', { class: 'lbt-spendbar', role: 'img', 'aria-label': `Spent ${money(t.spent, true)}, ${money(schedSeg, true)} scheduled, ${money(t.pace, true)} more expected at the current pace, of ${money(t.had, true)}` },
-      h('span', { class: 'seg spent', style: `width:${pct(t.spent)}`, title: `Spent so far: ${money(t.spent)}` }),
+      h('span', { class: 'seg spent', style: `width:${pct(t.spent)}`, title: `${t.refunded > 100 ? 'Paid out' : 'Spent'} so far: ${money(t.spent)}` }),
       schedSeg > 0 ? h('span', { class: 'seg sched', style: `width:${pct(schedSeg)}`, title: `Scheduled: ${money(schedSeg)}` }) : null,
       t.pace > 0 ? h('span', { class: 'seg pace', style: `width:${pct(t.pace)}`, title: `Expected at current pace: ${money(t.pace)}` }) : null,
       t.projectedSpend > t.had && t.had > 0 ? h('i', { class: 'limit', style: `left:${pct(t.had)}`, title: `Had: ${money(t.had)}` }) : null,
@@ -537,7 +545,7 @@
           ),
           bar,
           h('div', { class: 'lbt-keys' },
-            key('spent', 'Spent', t.spent),
+            key('spent', t.refunded > 100 ? 'Paid out' : 'Spent', t.spent),
             schedSeg > 0 ? key('sched', 'Scheduled', schedSeg) : null,
             t.pace > 0 ? key('pace', 'At current pace', t.pace) : null,
             h('span', { class: 'lbt-key lbt-muted' }, `of ${money(t.had, true)} you had`),
@@ -546,16 +554,24 @@
       ),
       h('div', { class: 'lbt-stats lbt-stats-3' },
         (() => {
-          const st = stat('Spent so far', money(t.spent, true), `${money(t.dailyBurn)}/day on everyday spending`);
-          // Reports > Spending can show a smaller figure: it nets refunds off and
-          // counts every category. Say so rather than leave two numbers to argue.
-          if (t.refunded > 100 || Math.abs(t.allSpent - t.spent) > 100) {
-            const names = t.refundNames.slice(0, 2).join(' and ') + (t.refundNames.length > 2 ? ` and ${t.refundNames.length - 2} more` : '');
-            st.append(h('div', {
-              class: 'lbt-sub lbt-muted',
-              title: `This page counts what each bucket actually paid out this month, so a bucket that only took money back in counts as 0.\nReports > Spending instead nets refunds off across every category: ${money(t.allSpent)} paid out − ${money(t.refunded)} back in = ${money(t.netAll)}.`,
-            }, `Reports shows ${money(t.netAll, true)}: it nets off ${money(t.refunded, true)} back in${names ? ` (${names})` : ''}`));
-          }
+          const netted = t.refunded > 100;
+          const net = t.spent - (netted ? t.refunded : 0);
+          const names = t.refundNames.slice(0, 2).join(' and ') + (t.refundNames.length > 2 ? ` and ${t.refundNames.length - 2} more` : '');
+          const st = h('div', { class: 'lbt-stat' },
+            h('div', { class: 'lbt-label' }, 'Spent so far'),
+            h('div', { class: 'lbt-big' }, money(net, true)),
+            netted
+              ? h('div', {
+                  class: 'lbt-sub',
+                  title: `${money(t.spent)} paid out this month in the categories shown, less ${money(t.refunded)} that came back in${names ? ` (${names})` : ''} = ${money(net)}. Reports > Spending works the same way.`,
+                }, `${money(t.spent, true)} before ${money(t.refunded, true)} back in${names ? ` (${names})` : ''}`)
+              : null,
+            h('div', { class: 'lbt-sub' }, `${money(t.dailyBurn)}/day on everyday spending`),
+            // Reports counts every category; this page counts only the ones shown
+            Math.abs(t.allSpent - t.spent) > 100
+              ? h('div', { class: 'lbt-sub lbt-muted', title: 'Reports > Spending counts every category, including the ones hidden on this page.' }, `Reports, all categories: ${money(t.netAll, true)}`)
+              : null,
+          );
           return st;
         })(),
         stat('Still scheduled', money(scheduledOut, true), scheduledCount ? `${plural(scheduledCount, 'transaction')} dated after today` : 'nothing else dated this month'),

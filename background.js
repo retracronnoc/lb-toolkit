@@ -115,6 +115,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         await chrome.storage.local.remove(keys);
         return { ok: true };
       }
+      case 'lbt-folder-import':
+        return importFolderSettings();
       case 'lbt-open-options':
         await chrome.runtime.openOptionsPage();
         return { ok: true };
@@ -128,3 +130,44 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   );
   return true; // async response
 });
+
+/**
+ * Settings carried in the extension's own folder.
+ *
+ * When the folder lives in a synced drive (Google Drive, Dropbox, …) and is
+ * loaded unpacked on more than one computer, a `settings.json` beside the
+ * manifest travels with it. The settings page writes that file; every other
+ * computer reads it when the extension starts — that is, when you reload the
+ * extension after the drive has caught up — and copies it into storage.
+ *
+ * One writer at a time: whichever computer last saved the file wins, and
+ * settings changed elsewhere and not saved are replaced on the next import.
+ * A file is only imported once; later local changes are left alone until a
+ * newer file arrives.
+ */
+const FOLDER_FILE = 'settings.json';
+const FOLDER_MARK = 'lbtFolderImportedAt';
+
+async function importFolderSettings() {
+  let data;
+  try {
+    const res = await fetch(chrome.runtime.getURL(FOLDER_FILE), { cache: 'no-store' });
+    if (!res.ok) return { ok: false, reason: 'no-file' };
+    data = await res.json();
+  } catch {
+    return { ok: false, reason: 'no-file' }; // absent, or not readable as JSON
+  }
+  if (!data || data.app !== 'toolkit-for-liquid-budget' || !data.sync || typeof data.sync !== 'object') {
+    return { ok: false, reason: 'not-ours' };
+  }
+  const stamp = String(data.savedAt || '');
+  const seen = (await chrome.storage.local.get(FOLDER_MARK))[FOLDER_MARK];
+  if (stamp && seen === stamp) return { ok: true, imported: false, reason: 'already' };
+  await chrome.storage.sync.set(data.sync);
+  await chrome.storage.local.set({ [FOLDER_MARK]: stamp || new Date().toISOString() });
+  return { ok: true, imported: true, count: Object.keys(data.sync).length, savedAt: stamp };
+}
+
+chrome.runtime.onStartup.addListener(() => { importFolderSettings(); });
+chrome.runtime.onInstalled.addListener(() => { importFolderSettings(); });
+importFolderSettings(); // also on a plain reload of the extension
