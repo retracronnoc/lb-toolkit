@@ -416,4 +416,4 @@ This is a personal project, provided as is. The projections (Pacing, quick assig
 
 ## License
 
-No license has been chosen yet.
+MIT License
