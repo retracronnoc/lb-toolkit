@@ -1,6 +1,6 @@
 # Toolkit for Liquid Budget (Unofficial)
 
-A browser extension that adds pages, widgets and small tweaks to the [Liquid Budget](https://www.liquidbudget.com) web app: a **Pacing** page for the current month, a **FIRE Forecast** page, a **Goals** page, **Days of Buffer** and **Retirement Horizon** widgets, a **Cash Flow** chart in Reports, extra color themes and more. Every feature has its own on/off switch in the toolbar popup.
+A browser extension that adds pages, widgets and small tweaks to the [Liquid Budget](https://www.liquidbudget.com) web app: a **Pacing** page for the current month, a **FIRE Forecast** page that works out both when you can afford to stop working and when you can actually reach the money, a **Goals** page, **Days of Buffer** and **Retirement Horizon** widgets, a **Cash Flow** chart in Reports, extra color themes and more. Every feature has its own on/off switch in the toolbar popup.
 
 > [!NOTE]
 > **Unofficial.** This project is not made, endorsed or supported by Liquid Budget. It only reads your data. It never changes your budget, and it only talks to liquidbudget.com.
@@ -26,7 +26,7 @@ A browser extension that adds pages, widgets and small tweaks to the [Liquid Bud
 
 <sub>All screenshots use a made-up demo budget (mid-November), shown with the Toolkit's Sunset theme unless noted.</sub>
 
-**Contents:** [Pacing](#pacing) · [FIRE Forecast](#fire-forecast) · [Goals](#goals) · [Right-panel widgets](#right-panel-widgets) · [Reports](#reports) · [Themes and display](#themes-and-display) · [Install](#install) · [API token](#setup-developer-api-token) · [Settings across computers](#settings-across-computers) · [Privacy](#privacy) · [How the numbers work](#how-the-numbers-work) · [Development](#development) · [Changelog](CHANGELOG.md)
+**Contents:** [Pacing](#pacing) · [FIRE Forecast](#fire-forecast) · [When can you stop working?](#when-can-you-stop-working) · [Goals](#goals) · [Right-panel widgets](#right-panel-widgets) · [Reports](#reports) · [Themes and display](#themes-and-display) · [Install](#install) · [API token](#setup-developer-api-token) · [Settings across computers](#settings-across-computers) · [Privacy](#privacy) · [How the numbers work](#how-the-numbers-work) · [Development](#development) · [Changelog](CHANGELOG.md)
 
 ## Pacing
 
@@ -99,19 +99,30 @@ A long-term forecast to financial independence, built from your own budget data 
 
 ### When can you stop working?
 
-Under the headline, the one number the rest of the page doesn't answer: the earliest month you could stop earning and still cover every month to 100.
+![When can you stop working: the date, what unlocks when, and the money reachable in each tier](docs/screenshots/fire-stop-working.png)
 
-The FI target asks whether the pile is big enough. This asks whether you can **reach** it, which is a different question before 59½:
+Under the headline, the one number the rest of the page doesn't answer: **the earliest month you could stop earning and still cover every month to 100.**
+
+Hitting your FI number and being able to walk away are not the same thing. The FI target asks whether the pile is big enough. This asks whether you can *reach* it, which before 59½ is a different question with a different answer — in the demo budget above, FI arrives at 46 and stopping work doesn't become possible until 55.
 
 | Tier | What's in it | When it opens |
 | --- | --- | --- |
-| Any age | Taxable, cash, and a governmental 457 | The month you separate |
-| 55 | An employer 401(k), 403(b) or ORP | Only if you leave in or after the calendar year you turn 55 — and only that employer's plan |
-| 59½ | IRAs, Roth, HSA | Age 59½ |
+| **Any age** | Taxable, cash, and a governmental 457 | The month you separate from the employer sponsoring it |
+| **55** | An employer 401(k), 403(b) or ORP | Only if you leave in or after the calendar year you turn 55 — and only that employer's plan. Never an IRA, and rolling the money to an IRA gives it up |
+| **59½** | IRAs, Roth, HSA | Age 59½ |
 
-Each account is sorted into a tier by name, with a dropdown on every invested account in Assumptions to correct it. Pre-tax withdrawals are grossed up at the tax rate you set, retiree health premiums are added from the month you stop until Medicare, and the windfall, mortgage payoff and house sale all land on the dates in Your home.
+The page sorts each invested account into a tier, then walks the months forward from every candidate quit date — spending, loan payments while they last, retiree health premiums until Medicare, Social Security when it starts, and whatever your home plan does — drawing only from what has opened by that month, and takes the first date that survives to the horizon.
 
-Because the rule of 55 depends on your plan offering withdrawals after you separate, **The rule of 55 applies** under Stopping work decides which date leads. Tick it once your plan has confirmed and the headline uses it; untick it and the headline falls back to 59½, with the other date always shown beside it either way.
+- **Pre-tax withdrawals are grossed up** at the rate you set, so the spending figure is what you actually keep rather than what leaves the account.
+- **Health cover** is added from the month you stop until Medicare, which is usually the largest cost a budget doesn't already carry.
+- **The windfall, mortgage payoff and house sale** land on the dates already set under Selling and moving.
+- **"If you stopped today"** says what breaks, and whether it breaks because the money ran out or because it was locked up.
+- **Tiles** show what's reachable at any age, what waits for 55 and for 59½, the tightest point the reachable money gets to, and what's left at 100.
+
+Because the rule of 55 depends on your plan actually offering withdrawals after you separate, **The rule of 55 applies** under Stopping work decides which date leads. Tick it once your plan has confirmed and the headline uses it; untick it and the headline falls back to 59½ and says what confirming would be worth. The other date is listed beside it either way.
+
+> [!TIP]
+> Set **Birth month** under You. Without it every age-based date — 55, 59½, Medicare, Social Security — lands in whichever month you filled the form in, which can be out by almost a year.
 
 ### What if… and the spending retirement must cover
 
@@ -158,26 +169,36 @@ The note under the grid gives the full range of dates. Treat your FI date as a r
 
 ### Assumptions
 
+Two rows of three, then what counts as what:
+
+- Withdrawal and growth · Saving and spending · You
+- Stopping work · The mortgage and the windfall · Selling and moving
+
 <details>
 <summary>Show the Assumptions panel</summary>
 
-![Assumptions: withdrawal, growth, saving, you, your home, spending window, accounts and categories](docs/screenshots/fire-assumptions.png)
+![Assumptions: withdrawal and growth, saving and spending, you, stopping work, the mortgage and the windfall, selling and moving, then the accounts and categories that count](docs/screenshots/fire-assumptions.png)
 
 </details>
 
-- **Withdrawal:** withdrawal rate, an optional FI multiple instead of the rate, and the Fat FI multiplier.
-- **Growth:** expected return and inflation. The real return they give drives everything.
-- **Saving:**
+- **Withdrawal and growth:** withdrawal rate, an optional FI multiple instead of the rate, the Fat FI multiplier, expected return and inflation. The real return they give drives everything.
+- **Saving and spending:**
   - money saved outside the budget, filled in from Liquid Budget's asset-projection contributions
   - whether the budget surplus counts as invested
   - whether loan payments go to saving once each loan is paid off
-- **You (optional):** age, target retirement age, Social Security or pension amount and starting age, and a one-time windfall with the year it arrives.
-- **Your home:** pay the mortgage off with the windfall, or sell and move in a chosen year. Set the sale price, selling costs, the home costs that stop and the new housing cost.
-- **Spending to average:** 6, 12 or 24 months.
+  - how many months of history to average (6, 12 or 24), and what that makes your spending
+- **You:** age, birth month, target retirement age, and the Social Security or pension amount with its starting age.
+- **Stopping work:** whether the rule of 55 applies to your employer plans, what you'd pay for health cover until Medicare, the age that stops, and the effective tax on pre-tax withdrawals.
+- **The mortgage and the windfall:** what the mortgage costs and when it ends, whether the windfall clears it, and the windfall's amount and year.
+- **Selling and moving:** the year you sell, the sale price and selling costs, the home costs that stop, the new housing cost and any cash into the next place.
 - **What counts:**
-  - which accounts are invested (others count as cash buffer)
+  - which accounts are invested (others count as cash buffer), and when you can reach each one
   - which categories count as retirement spending, and which are essential (for Lean FI)
   - which buckets are really savings
+
+![Accounts counted as invested, each with when you can reach it](docs/screenshots/fire-reach.png)
+
+**Reach** is guessed from the account's name — a governmental 457 at any age, an employer 401(k), 403(b) or ORP at 55, IRAs and the rest at 59½ — and the dropdown corrects it. It's the one thing "When can you stop working?" can't work out for itself, and it's worth a minute: a 457 sitting in the wrong tier moves the answer by years. Nothing else on the page uses it.
 
 ## Goals
 
@@ -203,8 +224,6 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 
 **Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet. If you set money aside in a "Next Month" bucket instead, next month can be measured against that bucket ([see below](#getting-a-month-ahead)).
 
-
-
 **Days of Buffer.** How many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract card balances first. Needs the API token.
 
 **Retirement Horizon.** The FIRE Forecast headline: % to FI, invested vs. target, the safe withdrawal per month and per year, spending, saving rate, FI in, coasting, Lean FI, and how long your money would last if you stopped working. It uses the same model and settings as the page, so the two always agree. The cog opens the page's Assumptions.
@@ -224,7 +243,7 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 
 If you get a month ahead by parking money in a bucket rather than assigning next month bucket by bucket, set **Next month funded by** to **Next Month**. You'll find it in the toolbar popup, or in Settings under the Future months option.
 
-Next month's line then compares what that bucket holds with everything next month's quick assigns ask for. The bar, the percentage and "still needed" all follow from that. Once the bucket covers the month, the line says how much is left over ("to spare").
+Next month's line then compares what that bucket holds with everything next month's quick assigns ask for. The bar, the percentage and "still needed" all follow from that. Once the bucket covers the month the percentage keeps counting past 100%, so money to spare shows up there rather than on a line of its own; hover for the exact amount.
 
 - The bucket is found by name, "Next Month" by default, and you can change the name in Settings. Case, emoji and punctuation don't matter, so "⏭️ Next Month" matches. Archived buckets are skipped.
 - The bucket's own quick assign doesn't count as one of next month's goals.
@@ -330,8 +349,9 @@ Amounts stay in Liquid Budget's scale-4 integers (`123400` = $12.34) until they'
 - **Quick assign goals** match the app's progress bars:
   - A fixed quick assign needs its amount each month.
   - A top-off or minimum needs its fill level minus the balance carried in.
-  - A target needs what's left, spread over the months until its date.
+  - A target needs what's left, spread over the months *before* its date and rounded down to the cent. The money is wanted by the start of the target's month, so a $1,000 target dated in April asks for $250 a month from December and nothing in April itself. A recurring target rolls on to the next cycle once its month arrives.
 - **FIRE Forecast / Retirement Horizon** project month by month in today's dollars. Each month, invested money grows at the real rate ((1 + return) ÷ (1 + inflation) − 1), and the month's saving is added: budget surplus, plus money saved outside the budget, plus loan payments once each loan is paid off. The target is a year of spending ÷ withdrawal rate (or your multiple), plus what it takes to clear the loans still in your spending, bridged to Social Security when an age and amount are set. Balances are the sum of each account's transactions dated up to today.
+- **When can you stop working?** runs a second, stricter projection. Invested accounts are split into three pots by when you can reach them (any age, 55, 59½), each divided into money that's taxed on the way out and money that isn't. For every candidate quit month it replays the plan: before that month, saving carries on and lands in the pots in the proportions they already hold; from that month, spending, loan payments, health premiums to Medicare and everything else are drawn from the pots that have opened, after-tax money first, with pre-tax withdrawals grossed up at your rate. A month fails the moment the open pots can't cover the draw, even when locked pots are full. The answer is the first month that reaches the horizon intact, and it's worked out twice — once with the rule of 55 and once without.
 - **Goals:** "Your plan" runs each bucket forward month by month. A month gets the bucket's quick assign, or what's already assigned to that month if that's more ($0 records count as not assigned yet), plus scheduled transactions in the bucket. The quick assign works like this: a fixed amount; top-off and minimum refill to the amount; a target is spread over the months to its date; nothing while snoozed; an end amount stops it once the bucket holds that much. Whatever of this month's quick assign isn't assigned yet lands in the first projected month. Transfers between budget accounts don't move bucket money, so scheduled transfers aren't added. "Last 12 months" is the average month-over-month change over the last 12 complete months, including archived buckets still in the goal. "Needed per month" counts from next month through the target month, net of scheduled transactions.
 
 ## Development
@@ -347,7 +367,7 @@ lib/                 Pure math, shared by the content scripts and the tests
   quickassign-math.js  Quick assign suggestions and monthly funding
   cashflow-math.js     Cash Flow Sankey data
   cash-math.js         Cash through next payday
-  fire-math.js         FIRE Forecast, Retirement Horizon and Goals (shared model)
+  fire-math.js         FIRE Forecast, Retirement Horizon, Goals and the stop-working scan
   themes.js            Beach and Sunset palettes
 *-ui.js              Content scripts, one per feature (fire-ui.js: FIRE Forecast + Goals pages)
 pacing.css           Styles for the widgets and the Pacing page
@@ -356,6 +376,9 @@ popup.html           Toolbar popup (feature switches)
 options.html/.js     Settings page (shared with the popup)
 icons/               Extension icons
 tests/               Node tests for lib/
+  goals.test.js        Goal projections, archived buckets, what to put in
+  quickassign.test.js  What a month's quick assign goals ask for
+  stop-working.test.js Access tiers, the rule of 55, tax gross-up, health premiums
 docs/screenshots/    README screenshots (demo budget, made-up numbers)
 ```
 
@@ -377,7 +400,7 @@ zip -r toolkit-for-liquid-budget.zip . -x 'tests/*' -x 'docs/*' -x '.git/*' -x '
 
 ## Disclaimer
 
-This is a personal project, provided as is. The projections (Pacing, quick assign suggestions, FIRE Forecast, Retirement Horizon and Goals) are estimates from your own budget data and the assumptions you set. They aren't financial advice.
+This is a personal project, provided as is. The projections (Pacing, quick assign suggestions, FIRE Forecast, Retirement Horizon, "When can you stop working?" and Goals) are estimates from your own budget data and the assumptions you set. They aren't financial advice, and the account-access rules behind the stop-working date depend on what your own plan documents allow — check them before you count on a date.
 
 ## License
 
