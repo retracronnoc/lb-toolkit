@@ -222,7 +222,7 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 <td width="300" valign="top"><img src="docs/screenshots/budget-sidebar.png" width="290" alt="All Money Assigned with future months, Days of Buffer and Retirement Horizon in the right panel"></td>
 <td valign="top">
 
-**Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet. If you set money aside in a "Next Month" bucket instead, next month can be measured against that bucket ([see below](#getting-a-month-ahead)).
+**Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet. If you set money aside in a "Next Month" bucket instead, next month can be measured against that bucket ([see below](#getting-a-month-ahead)). The widget's **Assignments** list is opened for you the first time a page loads, since that's where these lines sit.
 
 **Days of Buffer.** How many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract card balances first. Needs the API token.
 
@@ -243,12 +243,15 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 
 If you get a month ahead by parking money in a bucket rather than assigning next month bucket by bucket, set **Next month funded by** to **Next Month**. You'll find it in the toolbar popup, or in Settings under the Future months option.
 
-Next month's line then compares what that bucket holds with everything next month's quick assigns ask for. The bar, the percentage and "still needed" all follow from that. Once the bucket covers the month the percentage keeps counting past 100%, so money to spare shows up there rather than on a line of its own; hover for the exact amount.
+Next month's line then compares what that bucket holds with everything next month's quick assigns ask for. The bar, the percentage and "still needed" all follow from that.
+
+**Being more than a month ahead rolls over.** The bucket fills next month first. Once that month is covered it stops at 100%, and whatever is left moves on to the month after, which gets a bar and a percentage of its own. A month is only listed once the one before it is covered, so a second month appearing means you really are two months ahead.
 
 - The bucket is found by name, "Next Month" by default, and you can change the name in Settings. Case, emoji and punctuation don't matter, so "⏭️ Next Month" matches. Archived buckets are skipped.
 - The bucket's own quick assign doesn't count as one of next month's goals.
-- Money assigned straight to next month's buckets isn't counted in this mode. Hover the line to see how much there is.
-- Later months are listed the same way in both modes.
+- The amount on each line is that month's share of the bucket, so the lines add up to what it holds.
+- Money assigned straight to those months isn't counted in this mode. Hover a line to see how much there is.
+- Months beyond what the bucket reaches are listed the same way in both modes.
 
 </td>
 </tr>
