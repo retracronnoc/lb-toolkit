@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.35.2 — 2026-11-30
+
+### Tennessee
+- **The bucket bars and the Available pills are Lady Vol Blue again.** Turning `--success` orange in 0.35.1 took the color much too far, and it put near-black text on a bright orange fill in every pill in the Available column, which is the harshest pairing in the palette. Blue fill with white on it reads far more easily, and orange was never going to carry text well.
+- The warm tints under category rows, summary rows, hover and selection were eased back a step.
+- The division is now plain: orange for identity — selection, primary actions, the active tab, the warm paper — and Lady Vol Blue for status.
+
+## 0.35.1 — 2026-11-30
+
+### Tennessee
+- **The light sidebar is readable.** It was Smokey at full strength, on the theory that the sidebar paints its text from `--sidebar-foreground`. It doesn't — Liquid Budget's nav labels come from plain `--foreground`, so dark Smokey type was landing on a dark Smokey panel. The sidebar is now a light Smokey tint with the orange selection pill on top.
+- **More orange through the budget.** The bucket progress bars and the pills that follow them read from `--success`, which was Lady Vol Blue; it's Tennessee Orange now, so the whole table carries the color instead of just the sidebar and the tabs. The warm tints behind category and summary rows, hover, selection and the page ground were all pushed further toward orange too.
+- Lady Vol Blue stays on the headline figures — Days of Buffer, age of money, % to financial independence — which keeps orange meaning identity rather than status.
+- "Fully funded" and the age-of-money arrow now take the readable success tone rather than the fill color, so they stay legible whatever a theme sets `--success` to.
+
+## 0.35.0 — 2026-11-30
+
+- **A Tennessee color theme**, from the university's published brand values: Tennessee Orange `#FF8200`, Smokey Gray `#4B4B4B`, Anthracite (PANTONE 447 C) and Lady Vol Blue (PANTONE Process Blue C, which has no published hex — the sRGB rendering of that ink is used).
+  - Light: white cards on warm paper, the sidebar in Smokey at full strength, orange for selection and primary actions.
+  - Dark: Anthracite as the ground with orange at full strength on top of it.
+  - Orange never carries text. UTK states that it "does not meet accessibility standards for typography on the web", so it fills, selects and underlines, and whatever sits on it is dark. The brand also says black isn't in the palette, so the darkest ink here is Smokey.
+  - Lady Vol Blue does the money-in and on-track work, which keeps orange free to mean identity rather than status.
+  - Colors only: no marks, wordmarks or endorsement.
+
+## 0.34.1 — 2026-11-30
+
+- The three headline figures in the right-hand panel now share one colour. Days of Buffer was already the app's inflow blue; age of money was black, and % to financial independence only turned blue once you'd reached it.
+
+## 0.34.0 — 2026-11-30
+
+### Days of Buffer
+- **Age of money**, below the buffer on the same card: how long the money in the group has been sitting there, the change against last month, and six months of bars. The cog can turn it off.
+  - It's the *average age of every dollar you hold*, not YNAB's average of the last ten outflow transactions. YNAB's window is a count of events rather than a stretch of time, so one large purchase is both a tenth of the average and the thing that burns through months of old income at once — it drags the readings after it as well. Here a large purchase moves the figure only by the income it genuinely used up, and splitting it into thirty payments changes nothing.
+  - It isn't the age of your oldest dollar either. That climbs a day per day and drops a whole pay period the moment your spending reaches past another paycheck, which over a year of real data reads 63, 94, 91, 94, 63, 63, 62 — a sawtooth about when you looked, not what you spent.
+  - The bars start a little under the lowest month rather than at zero, so six readings between 25 and 40 days show their shape. Hover for the month-by-month numbers.
+
+## 0.33.0 — 2026-11-30
+
+### All Money Assigned
+- **Being more than a month ahead now rolls over.** With a "Next Month" holding bucket, the bucket used to show one line that ran past 100% when it held more than next month asked for. It now fills next month first, stops that month at 100%, and moves what's left on to the month after — which gets a line, a bar and a percentage of its own, drawn exactly like next month's. Anything still over rolls on again, up to three months out.
+  - A month is only listed once the one before it is covered, so a second month appearing means you really are two months ahead.
+  - The amount on each line is that month's share of the bucket, so the lines add up to what it holds.
+  - A covered month's footer is just "Fully funded" now; the figure was already on the line above it.
+- **The Assignments list opens on load.** These lines sit under Assignments, and the widget used to start with neither list open. It's opened once a page — after that it's yours to close.
+
 ## 0.32.1 — 2026-11-29
 
 - The stop-working headline is the same size as the % to FI above it, instead of shouting over it.

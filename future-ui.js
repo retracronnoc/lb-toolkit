@@ -149,9 +149,20 @@
       const m = p.textContent.trim().match(/^([A-Za-z]+)\s+(\d{4})$/);
       if (!m) continue;
       const mi = MONTHS.findIndex((n) => n.toLowerCase() === m[1].toLowerCase());
-      if (mi >= 0) return { body, year: Number(m[2]), month: mi + 1 };
+      if (mi >= 0) return { card, body, year: Number(m[2]), month: mi + 1 };
     }
     return null;
+  }
+
+  // The widget opens on neither list. These lines belong under Assignments, so
+  // open it once a page — after that it is the reader's to close.
+  let openedAssignments = false;
+  function openAssignments(card) {
+    if (openedAssignments || !card) return;
+    const btn = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Assignments');
+    if (!btn) return;
+    openedAssignments = true;
+    if (btn.getAttribute('aria-pressed') !== 'true') btn.click();
   }
 
   // The holding bucket, by name: case, emoji and punctuation don't matter ("⏭️ Next Month" matches "Next Month").
@@ -163,48 +174,66 @@
     return live.find((b) => norm(b.name) === want) || live.find((b) => norm(b.name).includes(want)) || null;
   }
 
-  // Next month against the holding bucket: what it holds at the end of the month on
-  // screen over next month's quick assign goals (the holding bucket's own goal left out).
-  // The percentage runs past 100% when the bucket holds more than the month asks
-  // for, so money to spare shows up there instead of on a line of its own.
-  // What's already assigned straight to next month is kept for the tooltip only.
-  function nextFromBucket(w, ym) {
+  // The holding bucket against the months ahead: it fills next month's quick assign
+  // goals first (its own goal left out), and whatever is left over rolls on to the
+  // month after, and the one after that. Each month gets its own bar and percentage,
+  // and a month only appears once the one before it is covered — so a second month
+  // showing up means you really are two months ahead.
+  // What's already assigned straight to those months is kept for the tooltip only.
+  const CASCADE = 3;
+  function bucketCascade(w, keys) {
     const Q = globalThis.LBTQuickAssign;
     const F = globalThis.LBTForecast;
     const hb = holdingBucket();
-    if (!hb || !Q || !F) return null;
+    if (!hb || !Q || !F || !Q.spreadAcross) return null;
     const others = state.buckets.filter((b) => b !== hb);
-    const f = Q.monthFunding(others, state.activity || {}, ym);
     const curYm = `${w.year}-${pad(w.month)}`;
     const held = Math.max(0, F.availableAt(hb, (state.activityNow || state.activity || {})[hb.id] || {}, curYm));
-    const covered = Math.min(f.need, held);
-    return { need: f.need, funded: covered, pct: f.need > 0 ? held / f.need : null, held, ahead: f.funded, spare: Math.max(0, held - f.need), bucketName: hb.name, bucket: true };
+    const parts = Q.spreadAcross(others, state.activity || {}, keys, held);
+    const months = [];
+    for (const part of parts) {
+      if (months.length && part.need <= 50) break; // nothing left to aim at
+      months.push(Object.assign({}, part, {
+        held,
+        bucketName: hb.name,
+        bucket: true,
+        rolled: months.length > 0,
+        spare: part.left,
+        ahead: months.length ? 0 : Q.monthFunding(others, state.activity || {}, part.ym).funded,
+      }));
+    }
+    return { months, held };
   }
 
   function futureLines(w) {
     const out = [];
-    for (let i = 1; i <= AHEAD; i++) {
-      const idx = w.year * 12 + (w.month - 1) + i;
-      const y = Math.floor(idx / 12);
-      const m = (idx % 12) + 1;
-      const total = state.byMonth[`${y}-${pad(m)}`] || 0;
-      const ym = `${y}-${pad(m)}`;
-      const Q = globalThis.LBTQuickAssign;
-      if (i === 1 && nextMode === 'bucket') {
-        const nb = nextFromBucket(w, ym);
-        if (nb && (nb.need > 50 || nb.held > 50)) { out.push({ label: `${MONTHS[m - 1]} ${y}`, total: nb.held, funding: nb, next: true }); continue; }
-        if (!nb) {
-          const fb = Q && state.buckets ? Q.monthFunding(state.buckets, state.activity || {}, ym) : null;
-          if (fb && (Math.abs(total) >= 50 || fb.need > 50)) out.push({ label: `${MONTHS[m - 1]} ${y}`, total, funding: fb, next: true, missing: nextBucketName || 'Next Month' });
-          continue;
-        }
-      }
-      const funding = Q && state.buckets ? Q.monthFunding(state.buckets, state.activity || {}, ym) : null;
+    const Q = globalThis.LBTQuickAssign;
+    const at = (i) => { const idx = w.year * 12 + (w.month - 1) + i; return { y: Math.floor(idx / 12), m: (idx % 12) + 1 }; };
+    const keyOf = (i) => { const { y, m } = at(i); return `${y}-${pad(m)}`; };
+    const labelOf = (i) => { const { y, m } = at(i); return `${MONTHS[m - 1]} ${y}`; }; // always with the year: Dec → Jan crosses it
+
+    let done = 0; // months the holding bucket has already spoken for
+    if (nextMode === 'bucket') {
+      const keys = []; for (let i = 1; i <= CASCADE; i++) keys.push(keyOf(i));
+      const c = bucketCascade(w, keys);
+      if (!c) {
+        const total = state.byMonth[keyOf(1)] || 0;
+        const fb = Q && state.buckets ? Q.monthFunding(state.buckets, state.activity || {}, keyOf(1)) : null;
+        if (fb && (Math.abs(total) >= 50 || fb.need > 50)) out.push({ label: labelOf(1), total, funding: fb, next: true, missing: nextBucketName || 'Next Month' });
+        done = 1;
+      } else if (c.months.length && (c.months[0].need > 50 || c.held > 50)) {
+        c.months.forEach((f, i) => out.push({ label: labelOf(i + 1), total: f.funded, funding: f, next: true }));
+        done = c.months.length;
+      } else done = c.months.length;
+    }
+    for (let i = done + 1; i <= AHEAD; i++) {
+      const total = state.byMonth[keyOf(i)] || 0;
+      const funding = Q && state.buckets ? Q.monthFunding(state.buckets, state.activity || {}, keyOf(i)) : null;
       // Next month shows even with nothing assigned yet — that is exactly when
       // "still needed" is worth seeing. Later months only when money is in them.
       const empty = Math.abs(total) < 50; // nothing (or under half a cent) assigned
       if (empty && !(i === 1 && funding && funding.need > 50)) continue;
-      out.push({ label: `${MONTHS[m - 1]} ${y}`, total, funding, next: i === 1 }); // always with the year: Dec → Jan crosses it
+      out.push({ label: labelOf(i), total, funding, next: i === 1 });
     }
     return out;
   }
@@ -244,12 +273,18 @@
     if (left <= 50) fill.setAttribute('data-done', '');
     bar.append(fill);
     const foot = el('div', 'lbt-fut-foot text-xs');
-    if (left <= 50) foot.append(el('span', 'lbt-fut-done', 'Fully funded'), el('span', 'lbt-fut-of', f.bucket ? `of ${fmt(f.need)}` : fmt(f.need)));
-    else foot.append(el('span', 'lbt-fut-left', `${fmt(left)} still needed`), el('span', 'lbt-fut-of', `of ${fmt(f.need)}`));
+    // In bucket mode the line above already shows this month's share, which is the
+    // same figure as its goal once the month is covered, so don't print it twice.
+    if (left <= 50) {
+      foot.append(el('span', 'lbt-fut-done', 'Fully funded'));
+      if (!f.bucket) foot.append(el('span', 'lbt-fut-of', fmt(f.need)));
+    } else foot.append(el('span', 'lbt-fut-left', `${fmt(left)} still needed`), el('span', 'lbt-fut-of', `of ${fmt(f.need)}`));
     box.append(bar, foot);
-    box.title = f.bucket
-      ? `${l.label}: ${f.bucketName} holds ${fmt(f.held)}, ${pctText(f.pct) || '0%'} of the ${fmt(f.need)} its quick assign goals ask for${left > 50 ? ` — ${fmt(left)} still to set aside` : f.spare > 50 ? ` — ${fmt(f.spare)} to spare` : ''}.${f.ahead > 50 ? ` Not counted here: ${fmt(f.ahead)} already assigned straight to ${l.label}'s buckets.` : ''}`
-      : `${l.label}: ${fmt(f.funded)} assigned of the ${fmt(f.need)} its quick assign goals ask for — ${fmt(left)} still to assign.`;
+    box.title = !f.bucket
+      ? `${l.label}: ${fmt(f.funded)} assigned of the ${fmt(f.need)} its quick assign goals ask for — ${fmt(left)} still to assign.`
+      : f.rolled
+        ? `${l.label}: ${fmt(f.funded)} rolled on from ${f.bucketName} once the months before it were covered — ${pctText(f.pct) || '0%'} of the ${fmt(f.need)} its quick assign goals ask for${left > 50 ? `, ${fmt(left)} still to set aside` : ''}.`
+        : `${l.label}: ${f.bucketName} holds ${fmt(f.held)}${f.held - f.funded > 50 ? `, of which ${fmt(f.funded)} covers this month` : ''} — ${pctText(f.pct) || '0%'} of the ${fmt(f.need)} its quick assign goals ask for${left > 50 ? `, ${fmt(left)} still to set aside` : f.spare > 50 ? `, and ${fmt(f.spare)} rolls on to the month after` : ''}.${f.ahead > 50 ? ` Not counted here: ${fmt(f.ahead)} already assigned straight to ${l.label}'s buckets.` : ''}`;
     return box;
   }
 
@@ -316,7 +351,9 @@
       state.budgetId = id;
       state.byMonth = null;
       state.fetchedAt = 0;
+      openedAssignments = false;
     }
+    openAssignments(w.card);
     if (!state.loading && (!state.fetchedAt || Date.now() - state.fetchedAt > MAX_AGE_MS)) load();
     if (!state.byMonth) return;
 
@@ -334,10 +371,10 @@
     const box = el('div', 'flow-root mt-2 pt-1.5 px-2 border-t');
     box.setAttribute(BOX, '');
     box.title = 'Money already assigned in later months (buckets and payment pools); in brackets, how much of each month\'s quick assign goals is funded. Added by Toolkit for Liquid Budget';
-    for (const l of lines) {
+    lines.forEach((l, i) => {
       box.append(line(l));
-      if (l.next && lines.length > 1) box.append(el('div', 'lbt-fut-rule'));
-    }
+      if (l.next && i < lines.length - 1) box.append(el('div', 'lbt-fut-rule'));
+    });
     w.body.append(box);
   }
 

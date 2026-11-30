@@ -226,6 +226,8 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 
 **Days of Buffer.** How many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract card balances first. Needs the API token.
 
+**Age of money**, under the rule on the same card: how long the money in that group has been sitting there, with six months of history and the change against last month. Turn it off from the card's cog. See [How the numbers work](#how-the-numbers-work) for why it isn't YNAB's version.
+
 **Retirement Horizon.** The FIRE Forecast headline: % to FI, invested vs. target, the safe withdrawal per month and per year, spending, saving rate, FI in, coasting, Lean FI, and how long your money would last if you stopped working. It uses the same model and settings as the page, so the two always agree. The cog opens the page's Assumptions.
 
 **Rearrange right panel.** Drag a card by the grip on its header, or focus the grip and use the arrow keys. The order is saved separately for the budget view and for a selected bucket. Budget Errors and Bucket Warning can stay pinned at the top.
@@ -282,7 +284,8 @@ Also on the budget screen:
 </tr>
 </table>
 
-- **Color themes:** Beach and Sunset palettes for the whole app, each with a light and a dark version that follow the app's light/dark switch. "App default" leaves Liquid Budget's own palette alone.
+- **Color themes:** Beach, Sunset and Tennessee palettes for the whole app, each with a light and a dark version that follow the app's light/dark switch. "App default" leaves Liquid Budget's own palette alone.
+  - **Tennessee** is built from the university's published brand values: Tennessee Orange `#FF8200` and Smokey Gray `#4B4B4B`, with Anthracite (PANTONE 447 C) as the dark ground and Lady Vol Blue (PANTONE Process Blue C) on the headline figures. Orange carries identity — selection, primary actions, the active tab and the warm tints under category rows — while Lady Vol Blue carries status, on the bucket bars, the Available pills and the headline figures. Light mode is white cards on warm paper with a Smokey-tinted sidebar; dark mode puts orange on Anthracite. UTK notes that orange "does not meet accessibility standards for typography on the web", so here it fills, selects and marks but never carries words, and anything sitting on it is dark. Colors only — no marks, wordmarks or endorsement.
 - **Compact left menu:** tighter rows from Budget to Recurring Transactions.
 - **Hide Net Worth:** hides the Net Worth card in the sidebar.
 - **Hide currency symbol:** shows amounts everywhere without the $ (or your budget's currency symbol).
@@ -353,6 +356,11 @@ Amounts stay in Liquid Budget's scale-4 integers (`123400` = $12.34) until they'
   - A fixed quick assign needs its amount each month.
   - A top-off or minimum needs its fill level minus the balance carried in.
   - A target needs what's left, spread over the months *before* its date and rounded down to the cent. The money is wanted by the start of the target's month, so a $1,000 target dated in April asks for $250 a month from December and nothing in April itself. A recurring target rolls on to the next cycle once its month arrives.
+- **Age of money** is the average age of the money you're holding. Every dollar on hand is matched to the income it came from, newest first, and weighted by how long ago that income arrived. Income means money in that isn't a transfer between your own accounts and isn't bucket activity; starting balances count, because that money really is that old.
+  - It deliberately isn't YNAB's version, which averages the last ten outflow transactions. That makes one large purchase both a tenth of the average and the thing that eats through months of old income at once, so it drags every reading after it too.
+  - It also isn't the age of your single oldest dollar, which climbs a day per day and then falls a whole pay period the moment your spending reaches past another paycheck. Over a year of real data that reads 63, 94, 91, 94, 63, 63, 62… — a sawtooth that says more about when you looked than about what you spent.
+  - Weighting every dollar you hold gives a figure that moves with what you spend. A large purchase moves it only by the income that purchase genuinely used up, and how you spent the money — one payment or thirty — makes no difference at all.
+  - The six bars are the last five month ends and today. They start a little under the lowest month rather than at zero, since six readings between 25 and 40 days would otherwise sit flat; it's a shape, and the tooltip has the numbers.
 - **FIRE Forecast / Retirement Horizon** project month by month in today's dollars. Each month, invested money grows at the real rate ((1 + return) ÷ (1 + inflation) − 1), and the month's saving is added: budget surplus, plus money saved outside the budget, plus loan payments once each loan is paid off. The target is a year of spending ÷ withdrawal rate (or your multiple), plus what it takes to clear the loans still in your spending, bridged to Social Security when an age and amount are set. Balances are the sum of each account's transactions dated up to today.
 - **When can you stop working?** runs a second, stricter projection. Invested accounts are split into three pots by when you can reach them (any age, 55, 59½), each divided into money that's taxed on the way out and money that isn't. For every candidate quit month it replays the plan: before that month, saving carries on and lands in the pots in the proportions they already hold; from that month, spending, loan payments, health premiums to Medicare and everything else are drawn from the pots that have opened, after-tax money first, with pre-tax withdrawals grossed up at your rate. A month fails the moment the open pots can't cover the draw, even when locked pots are full. The answer is the first month that reaches the horizon intact, and it's worked out twice — once with the rule of 55 and once without.
 - **Goals:** "Your plan" runs each bucket forward month by month. A month gets the bucket's quick assign, or what's already assigned to that month if that's more ($0 records count as not assigned yet), plus scheduled transactions in the bucket. The quick assign works like this: a fixed amount; top-off and minimum refill to the amount; a target is spread over the months to its date; nothing while snoozed; an end amount stops it once the bucket holds that much. Whatever of this month's quick assign isn't assigned yet lands in the first projected month. Transfers between budget accounts don't move bucket money, so scheduled transfers aren't added. "Last 12 months" is the average month-over-month change over the last 12 complete months, including archived buckets still in the goal. "Needed per month" counts from next month through the target month, net of scheduled transactions.
@@ -366,7 +374,7 @@ manifest.json        MV3 manifest
 background.js        Service worker: Developer API calls, ETag cache, settings.json import
 lib/                 Pure math, shared by the content scripts and the tests
   forecast-math.js     Dates, bucket activity, Available
-  pacing-math.js       Pacing page, usual range, Days of Buffer
+  pacing-math.js       Pacing page, usual range, Days of Buffer, age of money
   quickassign-math.js  Quick assign suggestions and monthly funding
   cashflow-math.js     Cash Flow Sankey data
   cash-math.js         Cash through next payday
@@ -382,6 +390,7 @@ tests/               Node tests for lib/
   goals.test.js        Goal projections, archived buckets, what to put in
   quickassign.test.js  What a month's quick assign goals ask for
   stop-working.test.js Access tiers, the rule of 55, tax gross-up, health premiums
+  age-of-money.test.js The average age of the money you hold
 docs/screenshots/    README screenshots (demo budget, made-up numbers)
 ```
 

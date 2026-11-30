@@ -76,3 +76,37 @@ test('monthFunding adds the goals up and counts each bucket only up to its own',
   assert.equal(f.funded, $(100)); // a's extra $400 doesn't cover c
   assert.equal(f.pct, 0.5);
 });
+
+// ── spreading a holding bucket across the months ahead ──
+const fixed = (d) => ({ type: 'FIXED', amount: $(d), recurrenceMonths: 0, topOff: false, disabled: false });
+function pot(amount) { const b = bucket(fixed(amount)); b.id = 'b' + amount; return b; }
+
+test('a holding bucket fills each month before it reaches the next', () => {
+  const bs = [pot(100), pot(200)]; // every month asks for 300
+  const r = Q.spreadAcross(bs, {}, ['2026-12', '2027-01', '2027-02'], $(760));
+  assert.equal(r.length, 3);
+  assert.deepEqual(r.map((x) => x.funded), [$(300), $(300), $(160)]);
+  assert.deepEqual(r.map((x) => x.pct), [1, 1, 160 / 300]);
+  assert.equal(r[2].left, 0);
+});
+
+test('it stops at the first month it cannot finish', () => {
+  const r = Q.spreadAcross([pot(300)], {}, ['2026-12', '2027-01', '2027-02'], $(400));
+  assert.equal(r.length, 2); // December in full, January part-way, February never reached
+  assert.equal(r[0].funded, $(300));
+  assert.equal(r[1].funded, $(100));
+});
+
+test('exactly one month ahead leaves nothing to roll on', () => {
+  const r = Q.spreadAcross([pot(300)], {}, ['2026-12', '2027-01'], $(300));
+  assert.equal(r[0].pct, 1);
+  assert.equal(r[0].left, 0);
+  assert.equal(r[1].funded, 0); // the next month shows, at 0%, because this one is covered
+});
+
+test('an empty bucket still reports what the month asks for', () => {
+  const r = Q.spreadAcross([pot(300)], {}, ['2026-12'], 0);
+  assert.equal(r[0].need, $(300));
+  assert.equal(r[0].funded, 0);
+  assert.equal(r[0].pct, 0);
+});

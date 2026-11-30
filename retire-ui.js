@@ -132,7 +132,7 @@
     return h('div', { title },
       h('div', { class: 'pt-2 pb-3 text-center' },
         h('p', { class: 'text-xs font-semibold uppercase tracking-widest text-muted-foreground' }, 'To financial independence'),
-        h('p', { class: `mt-0.5 text-lg font-bold tabular-nums ${reached ? 'text-inflow' : 'text-foreground'}` }, pct(bar)),
+        h('p', { class: 'mt-0.5 text-lg font-bold tabular-nums text-inflow' }, pct(bar)),
         h('div', { class: 'lbt-rh-bar' }, h('div', { style: `width:${(bar * 100).toFixed(1)}%` })),
         h('p', { class: 'text-xs text-muted-foreground tabular-nums' }, `${short(m.invested)} of ${short(b.targetNow)} · ${(b.targetNow / Math.max(1, m.spendFI * 12)).toFixed(1)}× spending`),
       ),

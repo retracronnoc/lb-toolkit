@@ -14,6 +14,9 @@
  *   included, nothing dated later), from the same cached Developer API data
  *   Pacing uses. Transfers with a bucket count, since mortgage and loan
  *   payments are usually recorded that way.
+ * - Age of money (below the rule): the average age of the money in the group,
+ *   with six months of history. See LBTPacing.ageOfMoney for why it weights
+ *   every dollar held rather than averaging the last few transactions.
  *
  * Built against Liquid Budget's markup: each right-panel widget is a
  * div.w-full.mt-3 wrapping a bordered card whose header reads its title. The
@@ -36,6 +39,7 @@
   let open = true;
   let windowDays = 90;
   let includeCards = false; // subtract what's owed on credit cards from the balance
+  let showAge = true;       // the age-of-money block under the buffer
   let cardsGroup = 'Credit Cards';
   const state = { budgetId: null, rows: null, firstDate: null, groupOf: null, currency: 'USD', loading: false, error: null, fetchedAt: 0 };
   let lastSig = '';
@@ -126,15 +130,24 @@
     return v !== null ? v : computedGroupBalance(name);
   }
 
-  function computedGroupBalance(name) {
+  function groupIds(name) {
     if (!state.rows || !state.groupOf) return null;
     const want = name.trim().toLowerCase();
     const ids = new Set([...state.groupOf].filter(([, g]) => g === want).map(([id]) => id));
-    if (!ids.size) return null;
-    const today = F.localToday();
+    return ids.size ? ids : null;
+  }
+
+  // The group's balance on a given day, worked out from the transactions.
+  function balanceOn(name, date) {
+    const ids = groupIds(name);
+    if (!ids) return null;
     let total = 0;
-    for (const [acct, epoch, amount] of state.rows) if (ids.has(acct) && epoch && F.txDate(epoch) <= today) total += amount;
+    for (const [acct, epoch, amount] of state.rows) if (ids.has(acct) && epoch && F.txDate(epoch) <= date) total += amount;
     return total;
+  }
+
+  function computedGroupBalance(name) {
+    return balanceOn(name, F.localToday());
   }
 
   function sidebarGroupBalance(name) {
@@ -258,6 +271,92 @@
             h('span', null, '÷'),
             h('span', null, `${fmt(s.perDay, true)}/day`),
           ),
+      ageBlock(net),
+    );
+  }
+
+  // ---------- age of money ----------
+
+  const ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // Income into the counted group: money in that isn't a transfer between your
+  // own accounts and isn't bucket activity. Starting balances count — that
+  // money really is as old as it says.
+  function inflows() {
+    const ids = groupIds(group);
+    if (!ids) return null;
+    const out = [];
+    for (const [acct, epoch, amount, , bucket, , type] of state.rows) {
+      if (!epoch || amount <= 0 || bucket || type === 'X' || !ids.has(acct)) continue;
+      out.push([F.txDate(epoch), amount]);
+    }
+    return out.length ? out : null;
+  }
+
+  // The last five month ends, then today.
+  function monthEnds(today) {
+    const [y, m] = today.split('-').map(Number);
+    const out = [];
+    for (let i = 5; i >= 1; i--) {
+      const d = new Date(y, m - i, 0);
+      out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    }
+    out.push(today);
+    return out;
+  }
+
+  // Six readings, today's taken from the same net the buffer above it uses.
+  function ageSeries(netToday, today) {
+    const list = inflows();
+    if (!list || !P.ageOfMoney) return null;
+    const ends = monthEnds(today);
+    const pts = [];
+    for (let i = 0; i < ends.length; i++) {
+      const date = ends[i];
+      let net = netToday;
+      if (i < ends.length - 1) {
+        const bal = balanceOn(group, date);
+        if (bal === null) return null;
+        const owedThen = includeCards ? balanceOn(cardsGroup, date) : null;
+        net = bal - (owedThen !== null ? Math.max(0, -owedThen) : 0);
+      }
+      const a = P.ageOfMoney(list, net, date);
+      pts.push({ date, net, days: a.days, short: a.short });
+    }
+    return pts;
+  }
+
+  const spellDays = (d) => (d >= 45 ? `${(d / 30.44).toFixed(1)} months` : d >= 10 ? `${Math.round(d / 7)} weeks` : `${d} days`);
+
+  function ageBlock(net) {
+    if (!showAge) return null;
+    const today = F.localToday();
+    const pts = ageSeries(net, today);
+    if (!pts) return null;
+    const now = pts[pts.length - 1];
+    const days = Math.round(now.days);
+    const delta = days - Math.round(pts[pts.length - 2].days);
+    // Six months of a figure that lives between about 25 and 40 days would all
+    // but flatten against a zero baseline, so the bars start a little under the
+    // lowest month. It's a shape, not a scale — the tooltip has the numbers.
+    const vals = pts.map((p) => p.days);
+    const top = Math.max(...vals), low = Math.min(...vals);
+    const base = top > low ? Math.max(0, low - (top - low) * 0.25) : 0;
+    const height = (v) => (top > base ? Math.max(10, Math.round(((v - base) / (top - base)) * 100)) : 60);
+    const label = (d) => ABBR[Number(d.slice(5, 7)) - 1];
+    const bars = h('div', { class: 'lbt-aom-spark' }, pts.map((p, i) =>
+      h('i', { style: `height:${height(p.days)}%`, 'data-now': i === pts.length - 1 })));
+    const tip = `The money sitting in your ${group} accounts is ${days} days old on average: every dollar you hold matched to the income it came from, weighted by how long ago that arrived. One large purchase moves it only by the income it really used up, so it doesn't lurch the way a figure built from the last few transactions does.\n\n`
+      + pts.map((p) => `${label(p.date)} ${Math.round(p.days)}`).join('  ·  ')
+      + (now.short > 1 ? '\n\nPart of the balance is older than your recorded income goes back, so this is a floor.' : '');
+    return h('div', { class: 'mt-1 pt-2 pb-1 border-t text-center', title: tip },
+      h('p', { class: 'text-xs font-semibold uppercase tracking-widest text-muted-foreground' }, 'Age of money'),
+      h('p', { class: 'mt-0.5 text-base font-bold tabular-nums text-inflow' },
+        `${days} ${days === 1 ? 'day' : 'days'}`,
+        delta ? h('span', { class: `lbt-aom-delta ${delta > 0 ? 'up' : 'down'}` }, `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}`) : null),
+      h('p', { class: 'text-xs text-muted-foreground' }, `about ${spellDays(days)} before it's spent`),
+      bars,
+      h('div', { class: 'lbt-aom-scale' }, h('span', null, label(pts[0].date)), h('span', null, 'now')),
     );
   }
 
@@ -336,6 +435,20 @@
           h('span', { class: `flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors ${includeCards ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 group-hover:border-muted-foreground/70'}`, html: includeCards ? CHECK : '' })),
         h('div', { class: 'min-w-0 flex-1' }, 'Subtract credit card balances'),
       ),
+      h('div', {
+        role: 'menuitemcheckbox',
+        'aria-checked': String(showAge),
+        tabindex: '-1',
+        class: 'group flex cursor-pointer select-none items-start gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground',
+        onclick: () => {
+          closeMenu();
+          chrome.storage.sync.set({ bufferAge: !showAge });
+        },
+      },
+        h('span', { class: 'flex h-5 shrink-0 items-center' },
+          h('span', { class: `flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors ${showAge ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 group-hover:border-muted-foreground/70'}`, html: showAge ? CHECK : '' })),
+        h('div', { class: 'min-w-0 flex-1' }, 'Show age of money'),
+      ),
     );
     document.body.append(menu);
     cog.setAttribute('aria-expanded', 'true');
@@ -406,7 +519,7 @@
     }
     const balance = groupBalance(group);
     const cards = includeCards ? groupBalance(cardsGroup) : null;
-    const sig = [id, open, group, windowDays, balance, includeCards, cardsGroup, cards, state.fetchedAt, F.localToday(), state.error && state.error.message, state.loading].join('|');
+    const sig = [id, open, group, windowDays, balance, includeCards, cardsGroup, cards, showAge, state.fetchedAt, F.localToday(), state.error && state.error.message, state.loading].join('|');
     // Just below All Money Assigned (or Budget Errors), above Retirement Horizon.
     const placed = existing && existing.previousElementSibling === wrapper;
     if (placed && sig === lastSig) return;
@@ -421,8 +534,9 @@
 
   const toWindow = (v) => (WINDOWS.includes(Number(v)) ? Number(v) : 90);
 
-  chrome.storage.sync.get({ bufferWidget: true, bufferGroup: 'Liquid', bufferDays: 90, bufferIncludeCards: false, bufferCardsGroup: 'Credit Cards' }, (st) => {
+  chrome.storage.sync.get({ bufferWidget: true, bufferGroup: 'Liquid', bufferDays: 90, bufferIncludeCards: false, bufferCardsGroup: 'Credit Cards', bufferAge: true }, (st) => {
     enabled = st.bufferWidget !== false;
+    showAge = st.bufferAge !== false;
     includeCards = st.bufferIncludeCards === true;
     cardsGroup = (st.bufferCardsGroup || 'Credit Cards').trim() || 'Credit Cards';
     windowDays = toWindow(st.bufferDays);
@@ -434,7 +548,8 @@
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'sync' && (changes.bufferWidget || changes.bufferGroup || changes.bufferDays || changes.bufferIncludeCards || changes.bufferCardsGroup)) {
+    if (area === 'sync' && (changes.bufferWidget || changes.bufferGroup || changes.bufferDays || changes.bufferIncludeCards || changes.bufferCardsGroup || changes.bufferAge)) {
+      if (changes.bufferAge) showAge = changes.bufferAge.newValue !== false;
       if (changes.bufferIncludeCards) includeCards = changes.bufferIncludeCards.newValue === true;
       if (changes.bufferCardsGroup) cardsGroup = (changes.bufferCardsGroup.newValue || 'Credit Cards').trim() || 'Credit Cards';
       if (changes.bufferWidget) enabled = changes.bufferWidget.newValue !== false;

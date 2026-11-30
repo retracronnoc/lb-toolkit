@@ -341,6 +341,16 @@ main[data-lbt-cf-on] > :not(#lbt-cf-root) { display: none !important; }
 
 /* Retirement Horizon widget */
 /* All Money Assigned: next month's funding progress. */
+/* The bars and their end labels share a width so "now" sits under the last one. */
+.lbt-aom-spark, .lbt-aom-scale { width: 115px; margin-left: auto; margin-right: auto; }
+.lbt-aom-spark { display: flex; align-items: flex-end; justify-content: space-between; gap: 5px; height: 34px; margin-top: .45rem; margin-bottom: .25rem; }
+.lbt-aom-spark > i { width: 15px; min-height: 3px; border-radius: 2px; background: hsl(var(--muted-foreground) / .28); }
+.lbt-aom-spark > i[data-now] { background: hsl(var(--primary)); }
+.lbt-aom-scale { display: flex; justify-content: space-between; font-size: 10px; line-height: 1.2; color: hsl(var(--muted-foreground)); }
+.lbt-aom-delta { margin-left: .4rem; font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lbt-aom-delta.up { color: hsl(var(--success-content-foreground, var(--success, var(--primary)))); }
+.lbt-aom-delta.down { color: hsl(var(--muted-foreground)); }
+
 .lbt-fut-next { padding-bottom: .25rem; }
 .lbt-fut-bar { height: 5px; margin: .15rem 0 .3rem; border-radius: 999px; background: hsl(var(--muted)); overflow: hidden; }
 .lbt-fut-bar > div { height: 100%; border-radius: 999px; background: hsl(var(--primary)); transition: width .3s ease; }
@@ -349,7 +359,7 @@ main[data-lbt-cf-on] > :not(#lbt-cf-root) { display: none !important; }
 .lbt-fut-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; font-variant-numeric: tabular-nums; }
 .lbt-fut-foot > span { white-space: nowrap; } /* wrap between the two, never inside one */
 .lbt-fut-left { font-weight: 600; color: hsl(var(--foreground)); }
-.lbt-fut-done { font-weight: 600; color: hsl(var(--success)); }
+.lbt-fut-done { font-weight: 600; color: hsl(var(--success-content-foreground, var(--success))); }
 .lbt-fut-of { margin-left: auto; color: hsl(var(--muted-foreground)); }
 .lbt-fut-src { color: hsl(var(--muted-foreground)); margin: -.15rem 0 .1rem; }
 
