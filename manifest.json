@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Toolkit for Liquid Budget (Unofficial)",
-  "version": "0.30.0",
+  "version": "0.32.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqaMWx4LEEMG6R0L7mS/Y7dTQRyAxTSKTn4dGp5owoSn3gvS8xeJLvGv6rSpcgUzmViDmhqaKgTOF3pC1QaKj96z3i3dBMyBWJ29fMy9QP4Lk7WV6s4Q56uiInUAVjIbjj7iYU/rbEAVd46H/Hfs1tV4NhYKJvj1Cnfd9AhpXzBtiDxgTV8exQ2yH8/qABsZ7EXwGFFmgyK9zf+OaqojArg70UXhnmYMapMExUIeyUU7p7IGOuoLTCHtlbBd4z3E1tnBx2eJbAV2QRN1PguEy/vDdLZrk6CYmLR4CgWjUM7tUxXmXKBe2tUxgNUHwHi9KF4QzTRd7Oy8AVUDCXaFuKQIDAQAB",
   "description": "Unofficial add-ons for Liquid Budget: Pacing, FIRE Forecast and Goals pages, Days of Buffer, Retirement Horizon, a Cash Flow Sankey, upcoming-aware Available and more.",
   "permissions": [

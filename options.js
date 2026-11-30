@@ -11,6 +11,8 @@ const DEFAULTS = {
   hideCurrency: false,
   highlightErrors: true,
   futureAssigned: true,
+  futureNextMode: 'assigned', // next month in All Money Assigned: 'assigned' to it, or held in a 'bucket'
+  futureNextBucket: 'Next Month',
   reportsIncludeAll: true,
   cashFlowTab: true,
   availIncludesUpcoming: false,

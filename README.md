@@ -97,6 +97,22 @@ A long-term forecast to financial independence, built from your own budget data 
 - **Tiles:** invested, the FI target (for example "26.7× spending + 236K to clear loans"), how long the money would last if the income stopped, and the same with no growth.
 - **Growth vs. your FI target:** invested (keep saving) and coasting (stop saving today) against a target line that steps down when Social Security starts and as loans are paid off, plus the Lean FI target and any what-if scenario.
 
+### When can you stop working?
+
+Under the headline, the one number the rest of the page doesn't answer: the earliest month you could stop earning and still cover every month to 100.
+
+The FI target asks whether the pile is big enough. This asks whether you can **reach** it, which is a different question before 59½:
+
+| Tier | What's in it | When it opens |
+| --- | --- | --- |
+| Any age | Taxable, cash, and a governmental 457 | The month you separate |
+| 55 | An employer 401(k), 403(b) or ORP | Only if you leave in or after the calendar year you turn 55 — and only that employer's plan |
+| 59½ | IRAs, Roth, HSA | Age 59½ |
+
+Each account is sorted into a tier by name, with a dropdown on every invested account in Assumptions to correct it. Pre-tax withdrawals are grossed up at the tax rate you set, retiree health premiums are added from the month you stop until Medicare, and the windfall, mortgage payoff and house sale all land on the dates in Your home.
+
+Because the rule of 55 depends on your plan offering withdrawals after you separate, **The rule of 55 applies** under Stopping work decides which date leads. Tick it once your plan has confirmed and the headline uses it; untick it and the headline falls back to 59½, with the other date always shown beside it either way.
+
 ### What if… and the spending retirement must cover
 
 ![What-if sliders and spending by category](docs/screenshots/fire-forecast-details.png)
@@ -185,13 +201,35 @@ Goals made of any buckets, such as an Emergency Fund built from two reserve buck
 <td width="300" valign="top"><img src="docs/screenshots/budget-sidebar.png" width="290" alt="All Money Assigned with future months, Days of Buffer and Retirement Horizon in the right panel"></td>
 <td valign="top">
 
-**Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet.
+**Future assigned months.** All Money Assigned gets a line for each coming month with money in it, with the share of that month's quick assigns already funded. Next month shows a bar and the amount still needed, even when nothing has been assigned to it yet. If you set money aside in a "Next Month" bucket instead, next month can be measured against that bucket ([see below](#getting-a-month-ahead)).
+
+
 
 **Days of Buffer.** How many days an account group (Liquid by default) would last at your average daily spending over the last 90, 180 or 360 days. It can subtract card balances first. Needs the API token.
 
 **Retirement Horizon.** The FIRE Forecast headline: % to FI, invested vs. target, the safe withdrawal per month and per year, spending, saving rate, FI in, coasting, Lean FI, and how long your money would last if you stopped working. It uses the same model and settings as the page, so the two always agree. The cog opens the page's Assumptions.
 
 **Rearrange right panel.** Drag a card by the grip on its header, or focus the grip and use the arrow keys. The order is saved separately for the budget view and for a selected bucket. Budget Errors and Bucket Warning can stay pinned at the top.
+
+</td>
+</tr>
+</table>
+
+### Getting a month ahead
+
+<table>
+<tr>
+<td width="300" valign="top"><img src="docs/screenshots/ama-next-month.png" width="290" alt="Next month measured against a Next Month bucket in All Money Assigned"></td>
+<td valign="top">
+
+If you get a month ahead by parking money in a bucket rather than assigning next month bucket by bucket, set **Next month funded by** to **Next Month**. You'll find it in the toolbar popup, or in Settings under the Future months option.
+
+Next month's line then compares what that bucket holds with everything next month's quick assigns ask for. The bar, the percentage and "still needed" all follow from that. Once the bucket covers the month, the line says how much is left over ("to spare").
+
+- The bucket is found by name, "Next Month" by default, and you can change the name in Settings. Case, emoji and punctuation don't matter, so "⏭️ Next Month" matches. Archived buckets are skipped.
+- The bucket's own quick assign doesn't count as one of next month's goals.
+- Money assigned straight to next month's buckets isn't counted in this mode. Hover the line to see how much there is.
+- Later months are listed the same way in both modes.
 
 </td>
 </tr>
@@ -296,7 +334,7 @@ Amounts stay in Liquid Budget's scale-4 integers (`123400` = $12.34) until they'
 - **FIRE Forecast / Retirement Horizon** project month by month in today's dollars. Each month, invested money grows at the real rate ((1 + return) ÷ (1 + inflation) − 1), and the month's saving is added: budget surplus, plus money saved outside the budget, plus loan payments once each loan is paid off. The target is a year of spending ÷ withdrawal rate (or your multiple), plus what it takes to clear the loans still in your spending, bridged to Social Security when an age and amount are set. Balances are the sum of each account's transactions dated up to today.
 - **Goals:** "Your plan" runs each bucket forward month by month. A month gets the bucket's quick assign, or what's already assigned to that month if that's more ($0 records count as not assigned yet), plus scheduled transactions in the bucket. The quick assign works like this: a fixed amount; top-off and minimum refill to the amount; a target is spread over the months to its date; nothing while snoozed; an end amount stops it once the bucket holds that much. Whatever of this month's quick assign isn't assigned yet lands in the first projected month. Transfers between budget accounts don't move bucket money, so scheduled transfers aren't added. "Last 12 months" is the average month-over-month change over the last 12 complete months, including archived buckets still in the goal. "Needed per month" counts from next month through the target month, net of scheduled transactions.
 
-## Development - LiquidBudget
+## Development
 
 The extension is plain JavaScript with no build step and no dependencies.
 

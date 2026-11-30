@@ -306,6 +306,13 @@
     const wrap = el('div', { class: 'lbr-input-wrap' }, [inp, unit ? el('span', { text: unit }) : null]);
     return el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: label }), hint ? el('div', { class: 'lbr-hint', html: hint }) : null]), wrap]);
   };
+  const monthField = (label, key, hint) => {
+    const sel = el('select', { class: 'lbr-input' });
+    sel.append(el('option', { value: '', text: '—' }));
+    MONTHS.forEach((name, i) => { const o = el('option', { value: String(i + 1), text: name }); if (Number(state.settings[key]) === i + 1) o.selected = true; sel.append(o); });
+    sel.addEventListener('change', () => update({ [key]: sel.value === '' ? null : Number(sel.value) }));
+    return el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: label }), hint ? el('div', { class: 'lbr-hint', html: hint }) : null]), el('div', { class: 'lbr-input-wrap' }, [sel])]);
+  };
   const toggle = (label, key) => {
     const inp = el('input', { type: 'checkbox' }); inp.checked = !!state.settings[key];
     inp.addEventListener('change', () => update({ [key]: inp.checked }));
@@ -352,6 +359,7 @@
     const infl = t => nominal ? Math.pow(1 + m.inf, t / 12) : 1;
 
     content.append(heroCard(m, s));
+    content.append(stopCard(m, s));
     if (s.assumptionsOpen) content.append(assumptionsCard(m, s));
     content.append(growthCard(m, s, infl));
     content.append(scenarioCard(m, s));
@@ -405,33 +413,123 @@
     return c;
   }
 
+  // ── When can you stop working
+  // The hero answers "is the pile big enough". This answers "can I reach it" —
+  // the earliest month you could stop earning and still cover every month after.
+  function stopCard(m, s) {
+    const st = m.stop;
+    const c = el('div', { class: 'lbr-card lbr-stop' });
+    const head = el('div', { class: 'lbr-card-head' }, el('div', null, el('h3', { text: 'When can you stop working?' })));
+    head.querySelector('h3').append(el('span', { class: 'lbr-help', text: '?', title: 'The FI target asks whether the pile is big enough. This asks whether you can reach it: the earliest month you could stop earning and still cover every month to 100, given that a governmental 457 opens on separation at any age, an employer 401(k)/403(b)/ORP only if you leave in or after the year you turn 55, and IRAs wait for 59½. Pre-tax withdrawals are grossed up for tax and retiree health premiums run until Medicare.' }));
+    c.append(head);
+    if (!m.age) {
+      c.append(el('div', { class: 'lbr-verdict warn' }, [el('span', { class: 'lbr-verdict-badge', text: 'Set your age' }), el('div', { class: 'lbr-verdict-text', text: 'Every access date comes from your age. Fill in Current age — and your birth month, so the dates land on the right month — under You in Assumptions.' })]));
+      return c;
+    }
+    const D = t => t === null || t === undefined || !isFinite(t) ? '—' : fmtMonthDate(dateAfterMonths(t));
+    const useR55 = s.rule55 !== false;   // whether your plan actually allows it
+    const strict = st.strict, viaR55 = st.r55;
+    const best = useR55 ? (viaR55 || strict) : strict;
+    const today = useR55 ? st.today : st.todayStrict;
+    const gain = viaR55 && strict ? strict.q - viaR55.q : null;
+    const unconfirmed = !useR55 && st.helps;
+
+    const left = el('div', null, [el('div', { class: 'lbr-k', text: best ? 'You can stop working in' : 'You can stop working' })]);
+    if (best && best.q === 0) left.append(el('div', { class: 'lbr-big', text: 'Now' }), el('div', { class: 'lbr-stop-date', text: 'on these assumptions, today' }));
+    else if (best) left.append(el('div', { class: 'lbr-big', text: yrsMos(best.q) }), el('div', { class: 'lbr-stop-date', text: D(best.q) + ' · age ' + m.ageAt(best.q) }));
+    else left.append(el('div', { class: 'lbr-big lbr-neg', text: 'not yet' }), el('div', { class: 'lbr-stop-date', text: 'not within ' + Math.round(st.cap / 12) + ' years at these assumptions' }));
+    if (best && unconfirmed) left.append(el('div', { class: 'lbr-stop-flag', text: 'Without the rule of 55. Confirm your plan allows it and this moves ' + yrsMos(gain) + ' earlier.' }));
+    const kv = el('div', { class: 'lbr-kv' });
+    const row = (k, v, cls) => kv.append(el('span', { text: k }), el('span', { class: 'lbr-dots' }), el('span', { class: 'lbr-val' + (cls ? ' ' + cls : ''), text: v }));
+    row('If you stopped today', today.ok ? 'it already works' : 'money you can reach runs out ' + D(today.failAt), today.ok ? 'lbr-pos' : 'lbr-neg');
+    if (useR55) row('Without the rule of 55', strict ? yrsMos(strict.q) + ' · ' + D(strict.q) : 'not within ' + Math.round(st.cap / 12) + ' years');
+    else row('If the rule of 55 applies', viaR55 ? yrsMos(viaR55.q) + ' · ' + D(viaR55.q) : '—');
+    row('You turn 55 in', st.year55 !== null ? String(st.year55) : '—');
+    row('Everything unlocks (59½)', D(st.m59));
+    row(m.ssMonthly > 0 ? 'Social Security / pension' : 'Social Security', m.ssMonth !== null ? D(m.ssMonth) + ' · ' + money(m.ssMonthly) + '/mo' : 'not set');
+    row('Health cover', money(st.input.healthPremium) + '/mo until ' + st.medicareAge);
+    row('Tax on pre-tax withdrawals', pct(st.input.withdrawTax));
+    c.append(el('div', { class: 'lbr-hero' }, [left, kv]));
+
+    let cls = 'ok', badge = 'Reachable', text;
+    if (!best) { cls = 'err'; badge = 'Not yet'; text = `Stopping at any point in the next ${Math.round(st.cap / 12)} years runs the reachable money out before the horizon. Lowering the spending this page counts, saving more, or pushing Social Security later are the levers.`; }
+    else if (best.q === 0) { text = `You could stop now: ${compact(st.pots0.now.free + st.pots0.now.tax)} is reachable straight away, enough to carry ${money(best.firstDraw)}/mo until the rest opens up.`; }
+    else {
+      const why = today.ok ? '' : today.lockedAtFail > 1000 ? ` Stopping today doesn't fail because the money runs out — it fails in ${D(today.failAt)} with ${compact(today.lockedAtFail)} still locked away.` : ` Stopping today runs the money out in ${D(today.failAt)}.`;
+      const r55 = !gain ? '' : useR55
+        ? ` Leaving in or after ${st.year55} is what moves it: the rule of 55 opens your employer plans and brings the date forward by ${yrsMos(gain)}.`
+        : ` Your employer plans are waiting for 59½ here. If they allow withdrawals after you separate at 55 or later, tick the rule of 55 in Assumptions and this comes forward by ${yrsMos(gain)}.`;
+      text = `Stopping in ${D(best.q)} covers ${money(best.firstDraw)}/mo — spending, loan payments while they last, and ${money(st.input.healthPremium)}/mo of health cover — with pre-tax withdrawals grossed up ${pct(st.input.withdrawTax)} for tax.${why}${r55}`;
+      if (unconfirmed) { cls = 'warn'; badge = 'Check the rule of 55'; }
+    }
+    c.append(el('div', { class: 'lbr-verdict ' + cls }, [el('span', { class: 'lbr-verdict-badge', text: badge }), el('div', { class: 'lbr-verdict-text', text })]));
+
+    const pot = k => st.pots0[k].free + st.pots0[k].tax;
+    const stats = el('div', { class: 'lbr-stats' });
+    stats.append(stat('Reachable at any age', compact(pot('now')), 'taxable, cash and a 457', 'green'));
+    stats.append(stat('Waits until 55', compact(pot('r55')), 'employer 401(k), 403(b), ORP'));
+    stats.append(stat('Waits until 59½', compact(pot('a59')), 'IRAs, Roth, HSA'));
+    if (best) stats.append(stat('Tightest point', compact(best.lowReach), 'reachable money at its lowest · ' + D(best.lowReachAt)));
+    if (best) stats.append(stat('Left at 100', compact(best.end), "in today's dollars"));
+    c.append(stats);
+    return c;
+  }
+
+  // When you can reach an account after you stop working. Guessed from its name; this overrides it.
+  function tierSelect(m, s, a) {
+    if (!m.investedIds.has(a.id)) return null;
+    const known = m.stop && m.stop.accounts ? m.stop.accounts.find(x => x.id === a.id) : null;
+    const sel = el('select', { class: 'lbr-tier', title: 'When you can reach this account once you stop working' });
+    for (const [v, label] of [['now', 'any age'], ['r55', 'at 55'], ['a59', 'at 59½']]) {
+      const o = el('option', { value: v, text: label });
+      if (v === (known ? known.tier : 'now')) o.selected = true;
+      sel.append(o);
+    }
+    sel.addEventListener('click', e => e.preventDefault());
+    sel.addEventListener('change', () => update({ accessTiers: Object.assign({}, s.accessTiers || {}, { [a.id]: sel.value }) }));
+    return sel;
+  }
+
   // ── Assumptions
   function assumptionsCard(m, s) {
     const body = el('div', { class: 'lbr-card-body' });
     const g = el('div', { class: 'lbr-grid2' });
     const col = (title, kids) => el('div', null, [el('div', { class: 'lbr-section-title', text: title }), ...kids]);
-    g.append(col('Withdrawal', [
+    g.append(col('Withdrawal and growth', [
       numField('Withdrawal rate', 'wr', '%', 'Share of the nest egg spent each year. 4% is the classic rule; 3–3.5% is more conservative for early retirement.', { step: 0.05 }),
       numField('FI target (× spending)', 'fiMultiple', '×', 'Leave blank to follow the withdrawal rate (25× at 4%).', { nullable: true, placeholder: (1 / m.wr).toFixed(1) }),
-      numField('Fat FI multiplier', 'fatMultiple', '×', 'Fat FI = regular spending × this.', { step: 0.05 })
-    ]));
-    g.append(col('Growth', [
+      numField('Fat FI multiplier', 'fatMultiple', '×', 'Fat FI = regular spending × this.', { step: 0.05 }),
       numField('Expected return', 'growth', '%/yr', 'Nominal annual return on invested accounts.', { step: 0.1 }),
       numField('Inflation', 'inflation', '%/yr', `Real return used: <b class="lbr-fg">${pct(m.realAnnual, 2)}</b>. Everything is projected in today's dollars.`, { step: 0.1 })
     ]));
-    g.append(col('Saving', [
+    g.append(col('Saving and spending', [
       numField('Saved outside the budget', 'outsideMonthly', '/mo', `Payroll contributions, employer match, etc. Blank = <b class="lbr-fg">${money(m.autoOutside)}</b>/mo from Liquid Budget's asset projection contributions for the accounts counted below.`, { nullable: true, placeholder: Math.round(m.autoOutside) }),
       el('div', { class: 'lbr-field' }, [el('div', null, [toggle('Count budget surplus as invested', 'surplusInvested'), el('div', { class: 'lbr-hint', html: `Inflow − all spending = <b class="lbr-fg">${money(m.budgetSaving)}</b>/mo over the last ${m.N} months.` })])]),
-      el('div', { class: 'lbr-field' }, [el('div', null, [toggle('Redirect loan payments to savings once paid off', 'debtAware'), el('div', { class: 'lbr-hint', text: 'Spending counted for FI drops, and saving rises, when each debt below is paid off.' })])])
+      el('div', { class: 'lbr-field' }, [el('div', null, [toggle('Redirect loan payments to savings once paid off', 'debtAware'), el('div', { class: 'lbr-hint', text: 'Spending counted for FI drops, and saving rises, when each debt below is paid off.' })])]),
+      el('div', { class: 'lbr-field' }, [el('label', { text: 'Months of history' }), seg([6, 12, 24].map(v => ({ label: v + ' mo', value: v })), s.avgMonths, v => update({ avgMonths: v }))]),
+      el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: 'Counts as spending' }), el('div', { class: 'lbr-hint', html: `The categories ticked below, less anything treated as savings: <b class="lbr-fg">${money(m.spendFI)}</b>/mo. Days of Buffer on the budget screen counts every outflow instead, so its figure differs by design.` })])])
     ]));
     g.append(col('You (optional)', [
       numField('Current age', 'age', 'yrs', 'Enables ages on dates and the Social Security bridge.', { nullable: true, step: 1 }),
+      monthField('Birth month', 'birthMonth', `Optional, and worth setting: without it every age-based date (55, 59½, Medicare, Social Security) lands in ${MONTHS[m.now.getMonth()]}, the month you filled this in.`),
       numField('Target retirement age', 'retireAge', 'yrs', 'Used for the "on track" verdict and part-time income end.', { nullable: true, step: 1 }),
       numField('Social Security / pension', 'ssMonthly', '/mo', "In today's dollars.", { step: 10 }),
-      numField('Starting at age', 'ssAge', 'yrs', 'The nest egg only has to bridge the gap until this income starts.', { step: 1 }),
-      numField('One-time windfall', 'windfallAmount', '$', "Expected inheritance, sale, or bonus, in today's dollars. Added to invested when it arrives.", { step: 1000 }),
-      numField('Arriving in year', 'windfallYear', '', 'Calendar year it lands (January). Leave blank to ignore.', { nullable: true, step: 1, placeholder: String(m.now.getFullYear() + 10) })
+      numField('Starting at age', 'ssAge', 'yrs', 'The nest egg only has to bridge the gap until this income starts.', { step: 1 })
     ]));
+    body.append(g);
+
+    // Second row: leaving work, and the two things that move most when you do.
+    const g2 = el('div', { class: 'lbr-grid2', style: 'margin-top:20px' });
+    g2.append(col('Stopping work', [
+      el('div', { class: 'lbr-field' }, [el('div', null, [toggle('The rule of 55 applies', 'rule55'), el('div', { class: 'lbr-hint', text: 'Tick once your 401(k), 403(b) or ORP confirms it allows withdrawals after you leave at 55 or later. Untick for the date that holds without it.' })])]),
+      numField('Health cover', 'healthPremium', '/mo', "What you'd pay yourself after leaving, until Medicare — medical, vision and dental, in today's dollars.", { step: 25 }),
+      numField('Medicare at', 'healthUntilAge', 'yrs', 'The age those premiums stop.', { step: 1 }),
+      numField('Tax on withdrawals', 'withdrawTax', '%', 'Effective rate on money out of a 457, 401(k), 403(b), ORP or traditional IRA. Withdrawals are grossed up by this, so the spending figure is what you keep.', { step: 1 })
+    ]));
+    const windfall = [
+      numField('One-time windfall', 'windfallAmount', '$', "Inheritance, sale or bonus, in today's dollars. Added to invested when it arrives.", { step: 1000 }),
+      numField('Arriving in year', 'windfallYear', '', 'Calendar year it lands (January). Leave blank to ignore.', { nullable: true, step: 1, placeholder: String(m.now.getFullYear() + 10) })
+    ];
     if (m.mortgage || m.homeAsset) {
       const mo = m.mortgage, hb = m.base;
       const ends = hb.paidOffAt !== null ? `cleared by the windfall in ${fmtMonthDate(dateAfterMonths(hb.paidOffAt))}` : hb.movedAt !== null ? `cleared by the sale in ${fmtMonthDate(dateAfterMonths(hb.movedAt))}` : mo && mo.payoffDate ? `paid off ${fmtMonthDate(mo.payoffDate)} as scheduled` : 'not paid off within the projection';
@@ -441,22 +539,22 @@
       const saleLine = hb.saleNet !== null ? `<br>At the sale: about <b class="lbr-fg">${compact(hb.saleNet)}</b> after selling costs${mo && !clearedFirst ? ' and paying off the mortgage' : ''}, in today's dollars${m.plan.newCash ? `, less ${compact(m.plan.newCash)} into the next place` : ''}.` : '';
       const payoffBox = el('input', { type: 'checkbox' }); payoffBox.checked = !!s.homePayoff; payoffBox.disabled = !mo;
       payoffBox.addEventListener('change', () => update({ homePayoff: payoffBox.checked }));
-      g.append(col('Your home', [
+      // The windfall sits with the mortgage, because clearing it is what the windfall is for.
+      g2.append(col(mo ? 'The mortgage and the windfall' : 'The windfall', [
         mo ? el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: mo.name }), el('div', { class: 'lbr-hint', html: `${money(mo.balance)} at ${mo.rate}% · ${money(mo.payment)}/mo · ${ends}. In the target as what it takes to clear it (${compact(hb.owedNow)} today with your other loans), not 25× its payments.` })])]) : null,
-        mo ? el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { class: 'lbr-toggle' }, [payoffBox, 'Pay it off with the windfall']), el('div', { class: 'lbr-hint', html: m.windfallMonth !== null ? 'When the windfall arrives it clears the balance first; the rest is invested and the payment goes to saving.' : 'Set the one-time windfall (under You) to use this.' })])]) : null,
+        mo ? el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { class: 'lbr-toggle' }, [payoffBox, 'Pay it off with the windfall']), el('div', { class: 'lbr-hint', html: m.windfallMonth !== null ? 'When the windfall arrives it clears the balance first; the rest is invested and the payment goes to saving.' : 'Set the one-time windfall below to use this.' })])]) : null,
+        ...windfall
+      ].filter(Boolean)));
+      g2.append(col('Selling and moving', [
         numField('Sell and move in', 'homeSellYear', '', 'Year you sell (January). Blank = staying put.', { nullable: true, step: 1, placeholder: String(m.now.getFullYear() + 8) }),
         numField('Sale price today', 'homeSalePrice', '$', saleHint + saleLine, { nullable: true, step: 5000, placeholder: Math.round(m.homeValue) || '' }),
         numField('Selling costs', 'homeSellCostPct', '%', 'Agent, closing costs and repairs.', { step: 0.5 }),
         numField('Home costs that stop', 'homeCostsStop', '/mo', `Blank = <b class="lbr-fg">${money(m.homeCostsAuto)}</b>${items ? ` (${items})` : ''}. The mortgage is handled separately.`, { nullable: true, step: 10, placeholder: Math.round(m.homeCostsAuto) }),
         numField('New housing cost', 'homeNewCost', '/mo', "Rent, or the smaller home's tax, insurance and upkeep, in today's dollars. Include any change in utilities.", { step: 25 }),
-        numField('Cash into the next home', 'homeNewCash', '$', '0 if you rent.', { step: 5000 }),
-      ].filter(Boolean)));
-    }
-    g.append(col('Spending to average', [
-      el('div', { class: 'lbr-field' }, [el('label', { text: 'Months of history' }), seg([6, 12, 24].map(v => ({ label: v + ' mo', value: v })), s.avgMonths, v => update({ avgMonths: v }))]),
-      el('div', { class: 'lbr-field' }, [el('div', null, [el('label', { text: 'Counts as spending' }), el('div', { class: 'lbr-hint', html: `The categories ticked below, less anything treated as savings: <b class="lbr-fg">${money(m.spendFI)}</b>/mo. Days of Buffer on the budget screen counts every outflow instead, so its figure differs by design.` })])])
-    ]));
-    body.append(g);
+        numField('Cash into the next home', 'homeNewCash', '$', '0 if you rent.', { step: 5000 })
+      ]));
+    } else g2.append(col('Windfall', windfall));
+    body.append(g2);
 
     // accounts counted as invested
     const acctWrap = el('div', { style: 'margin-top:20px' }, el('div', { class: 'lbr-section-title', text: 'Accounts counted as invested' }));
@@ -468,15 +566,15 @@
       const all = el('input', { type: 'checkbox' }); all.checked = list.every(a => m.investedIds.has(a.id));
       all.indeterminate = !all.checked && list.some(a => m.investedIds.has(a.id));
       all.addEventListener('change', () => { const ids = new Set(m.investedIds); list.forEach(a => all.checked ? ids.add(a.id) : ids.delete(a.id)); update({ investedIds: [...ids] }); });
-      box.append(el('label', { class: 'lbr-check' }, [all, el('b', { text: gname }), el('span', { class: 'lbr-amt', text: compact(list.reduce((t, a) => t + m.bal(a.id), 0)) })]));
+      box.append(el('label', { class: 'lbr-check lbr-acct' }, [all, el('b', { text: gname }), el('span', { class: 'lbr-amt', text: compact(list.reduce((t, a) => t + m.bal(a.id), 0)) }), el('span', { class: 'lbr-reach-head', text: list.some(a => m.investedIds.has(a.id)) ? 'reach' : '' })]));
       for (const a of list) {
         const cb = el('input', { type: 'checkbox' }); cb.checked = m.investedIds.has(a.id);
         cb.addEventListener('change', () => { const ids = new Set(m.investedIds); cb.checked ? ids.add(a.id) : ids.delete(a.id); update({ investedIds: [...ids] }); });
-        box.append(el('label', { class: 'lbr-check sub' }, [cb, el('span', { text: a.name + (a.interestRate ? ` · ${a.interestRate}%` : '') }), el('span', { class: 'lbr-amt', text: compact(m.bal(a.id)) })]));
+        box.append(el('label', { class: 'lbr-check sub lbr-acct' }, [cb, el('span', { text: a.name + (a.interestRate ? ` · ${a.interestRate}%` : '') }), el('span', { class: 'lbr-amt', text: compact(m.bal(a.id)) }), tierSelect(m, s, a) || el('span')]));
       }
       grid.append(box);
     }
-    acctWrap.append(grid, el('div', { class: 'lbr-note', text: 'Liquid accounts not counted here are treated as cash buffer (they show in Days of Buffer and runway, not in the FI target).' }));
+    acctWrap.append(grid, el('div', { class: 'lbr-note', text: 'Liquid accounts not counted here are treated as cash buffer — they show in Days of Buffer and runway, not in the FI target. "Reach" is when you can get at an account once you stop working, guessed from its name: a governmental 457 at any age, an employer 401(k), 403(b) or ORP at 55, IRAs and the rest at 59½. Only "When can you stop working?" uses it.' }));
     body.append(acctWrap);
 
     // categories

@@ -46,6 +46,12 @@
 
   <label><input type="checkbox" data-setting="futureAssigned" /> Future months in All Money Assigned</label>
   <p class="hint">Adds a line per coming month (up to 12 ahead) that already has money assigned, with that month's total, under All Money Assigned.</p>
+  <label for="futureNextMode">Next month is funded by</label>
+  <div class="row"><select id="futureNextMode" data-text-setting="futureNextMode"><option value="assigned">Money assigned to next month</option><option value="bucket">A bucket that holds next month's money</option></select></div>
+  <p class="hint block">"Money assigned to next month" counts what's already assigned to each bucket for next month, up to that bucket's quick assign goal. "A bucket that holds next month's money" compares what's in that bucket with all of next month's quick assign goals, for getting a month ahead. Money assigned straight to next month's buckets isn't counted in that mode (hover the line to see it). Later months are the same either way.</p>
+  <label for="futureNextBucket">Name of that bucket</label>
+  <div class="row"><input id="futureNextBucket" type="text" data-text-setting="futureNextBucket" placeholder="Next Month" /></div>
+  <p class="hint block">Matched without caring about case, emoji or punctuation, so "⏭️ Next Month" works. Archived buckets are skipped, and the bucket's own quick assign isn't counted as a goal.</p>
 
   <label><input type="checkbox" data-setting="reportsIncludeAll" /> Reports: include all transactions</label>
   <p class="hint">On Reports → Overview for the current month, extends the Inflow and Outflow bars with a lighter, striped segment for transactions dated later this month (scheduled and pending), and updates Monthly net and Liquid budget to match.</p>
