@@ -414,3 +414,8 @@ main[data-lbt-cf-on] > :not(#lbt-cf-root) { display: none !important; }
 #lbt-pacing-root .lbt-cashchart .month { stroke: hsl(var(--muted-foreground) / .35); stroke-width: 1; stroke-dasharray: 2 3; }
 #lbt-pacing-root tr.lbt-monthrow td { padding-top: .5rem; padding-bottom: .5rem; background: hsl(var(--muted) / .6); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 #lbt-pacing-root tr.lbt-monthrow td .lbt-muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Running hot: above the usual pace, but too early in the month to call. */
+#lbt-pacing-root .lbt-watch { padding: .75rem 1rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .35); }
+#lbt-pacing-root .lbt-empty + .lbt-watch { border-top: 0; text-align: left; }
+#lbt-pacing-root .lbt-watch b { color: hsl(var(--warning)); }

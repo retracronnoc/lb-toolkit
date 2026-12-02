@@ -431,7 +431,7 @@
     content.append(
       h('p', { class: 'lbt-note' },
         h('b', null, 'How this works. '),
-        'Pacing counts every transaction dated this month, including pending ones and ones dated after today. "Had" is what a bucket started the month with plus this month\'s assignments. Buckets you spend from often (groceries, dining) keep going at their current daily pace for the rest of the month; anything already scheduled is counted toward that pace rather than on top of it. Bills and one-offs only count what\'s scheduled. A bucket shows up under Running out when its balance is projected to drop below $0 before the month ends. "Usual" is the middle half of what you spent by the same day over the last 6 months (at least 3 needed), using the same categories. Transfers between accounts, and anything in off-budget accounts (assets and liabilities such as an HSA, loans or vehicles), are left out. Recurring transactions only count once Liquid Budget has created them as dated transactions. Cash through next payday is different: it follows the actual balance of the accounts you pay from, from today until next month\'s first paycheck (or a week into next month), so credit card payments, transfers to savings and first-of-the-month bills count there even though some aren\'t spending (card purchases were already counted when you made them). Quick assign suggestions compare each bucket\'s quick assign with its average monthly spending over the full months chosen (counted from when the bucket started), rounded up to a tidy amount; buckets that rarely spend (savings) are never told to lower, and top-off or minimum quick assigns are only ever raised. Nothing is changed for you: update a quick assign in Liquid Budget if you agree.',
+        'Pacing counts every transaction dated this month, including pending ones and ones dated after today. "Had" is what a bucket started the month with plus this month\'s assignments. Buckets you spend from often (groceries, dining) are projected from how this month is running against the same point in the last 6 months, not from a straight line through today: a big grocery run on the 2nd barely moves the month, the same overspend on the 25th moves it a lot, and by month end the projection has converged on what actually happened. A week of the current month carries the same weight as the bucket\'s history, so early-month numbers lean on the history. Anything already scheduled is counted toward that projection rather than on top of it. Bills and one-offs only count what\'s scheduled. A bucket shows up under Running out when its balance is projected to drop below $0 before the month ends. Already overspent, and sunk by scheduled transactions, are facts and show from day one; a run-out predicted from spending pace alone is an inference, so it\'s held back until a week of the month has gone by and listed under "Running hot" until then. "Usual" is the middle half of what you spent by the same day over the last 6 months (at least 3 needed), using the same categories. Transfers between accounts, and anything in off-budget accounts (assets and liabilities such as an HSA, loans or vehicles), are left out. Recurring transactions only count once Liquid Budget has created them as dated transactions. Cash through next payday is different: it follows the actual balance of the accounts you pay from, from today until next month\'s first paycheck (or a week into next month), so credit card payments, transfers to savings and first-of-the-month bills count there even though some aren\'t spending (card purchases were already counted when you made them). Quick assign suggestions compare each bucket\'s quick assign with its average monthly spending over the full months chosen (counted from when the bucket started), rounded up to a tidy amount; buckets that rarely spend (savings) are never told to lower, and top-off or minimum quick assigns are only ever raised. Nothing is changed for you: update a quick assign in Liquid Budget if you agree.',
       ),
       h('p', { class: 'lbt-note' }, 'Added by Toolkit for Liquid Budget, an unofficial extension. Not part of Liquid Budget.'),
     );
@@ -593,7 +593,24 @@
       if (r.trigger) return `${r.trigger.payee || 'Scheduled transaction'} (${money(-r.trigger.amount, true)}) on ${shortDate(r.trigger.date)}`;
       return 'Scheduled transactions';
     }
+    if (r.projectedMonth) return `Heading for ${money(r.projectedMonth, true)} this month`;
     return `Spending ${money(r.dailyBurn)}/day`;
+  }
+
+  // Buckets running hot this early in the month: worth a glance, not an alarm.
+  function watchLine(p) {
+    const rows = p.watch || [];
+    if (!rows.length) return null;
+    const rate = (r) => (r.tracking >= 9.95 ? '10x+' : `${(Math.round(r.tracking * 10) / 10).toFixed(1)}x`);
+    return h('div', { class: 'lbt-watch lbt-small' },
+      h('div', null,
+        h('b', null, 'Running hot: '),
+        rows.map((r) => `${r.name} (${rate(r)} usual)`).join(', '),
+      ),
+      h('div', { class: 'lbt-xs lbt-muted' },
+        `Above the usual pace for day ${p.month.day}, but a few days isn't a month: a bucket only gets a run-out date once its own history backs one up. Already-overspent buckets and scheduled transactions show above straight away.`,
+      ),
+    );
   }
 
   // What history says about a bucket that's running out.
@@ -628,7 +645,10 @@
       rows.length ? h('span', { class: 'lbt-pill err' }, plural(rows.length, 'bucket')) : h('span', { class: 'lbt-pill ok' }, 'All clear'),
     );
     if (!rows.length) {
-      return h('div', { class: 'lbt-card' }, head, h('div', { class: 'lbt-empty' }, `No bucket is projected to run out of money before ${shortDate(monthEnd)}, counting everything scheduled and current spending pace.`));
+      return h('div', { class: 'lbt-card' }, head,
+        h('div', { class: 'lbt-empty' }, `No bucket is projected to run out of money before ${shortDate(monthEnd)}, counting everything scheduled and this month's spending against the usual.`),
+        watchLine(p),
+      );
     }
     const tbody = h('tbody');
     for (const r of rows) {
@@ -671,6 +691,7 @@
           tbody,
         ),
       ),
+      watchLine(p),
     );
   }
 

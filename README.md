@@ -45,7 +45,7 @@ A left-menu page (after Projections) about the current month: how your spending 
 
 ![Spending through the month: actual, projected, usual range and last month](docs/screenshots/pacing-spending-chart.png)
 
-The running total of bucket spending for each day of the month. The shaded band is your usual range from the last 6 months, the grey line is last month, and the dashed line is the projection to month end. Scheduled transactions appear as circles on the day they're dated. In the projection, buckets you spend from often (groceries, dining) keep going at their current daily pace, while bills and one-offs only count what's scheduled.
+The running total of bucket spending for each day of the month. The shaded band is your usual range from the last 6 months, the grey line is last month, and the dashed line is the projection to month end. Scheduled transactions appear as circles on the day they're dated. In the projection, buckets you spend from often (groceries, dining) are carried forward from how this month is running against the same point in the last 6 months, while bills and one-offs only count what's scheduled.
 
 ### Running out
 
@@ -53,10 +53,14 @@ The running total of bucket spending for each day of the month. The shaded band 
 
 Buckets projected to drop below $0 before the month ends, most urgent first. For each one you see:
 
-- the balance now, what's scheduled, and what the current pace will add
+- the balance now, what's scheduled, and what the rest of the month is likely to add
 - where it ends the month, and the day it runs out
 - how this month compares with the usual, and how often it ran out in the last 3 months
-- a reason in plain words, such as "Already overspent · Faster than usual", or "Spending $49.49/day · Runs short most months: assign more?" for a bucket that ran out 3 of the last 3 months
+- a reason in plain words, such as "Already overspent · Faster than usual", or "Heading for $612 this month · Runs short most months: assign more?" for a bucket that ran out 3 of the last 3 months
+
+**How the projection handles the start of a month.** A straight line through today is a bad guess on the 2nd: one grocery run and a dinner out turn into a $2,400 month, and the card panics about buckets that are perfectly fine. Instead, each bucket is measured against the same point in its own last 6 months — spent so far ÷ usually spent by this day — and that ratio is shrunk back toward a normal month by how little of the month has actually happened. A week of the current month carries the same weight as the bucket's history, so the 2nd leans on the history, the 25th leans on this month, and by month end the projection has converged on what really happened.
+
+The alarm follows the same idea. Already overspent, and sunk by a scheduled transaction, are facts, and they show from day one. A run-out predicted from spending pace alone is an inference, so it's held back for the first week and the bucket is listed under **Running hot** at the foot of the card instead — the signal without the false alarm.
 
 ### Cash until next payday
 
@@ -416,4 +420,4 @@ This is a personal project, provided as is. The projections (Pacing, quick assig
 
 ## License
 
-MIT License
+No license has been chosen yet.

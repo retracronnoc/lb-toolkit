@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.36.0 — 2026-12-02
+
+### Pacing
+- **"Running out" no longer panics on the 2nd of the month.** The projection for a bucket you spend from often was `spent ÷ days elapsed × days left` — a rate fitted to two days of data and multiplied by twenty-nine. One grocery run and a dinner out read as a $2,424 grocery month and a $2,094 dining month, and the card filled up with buckets that were perfectly fine.
+- **The projection now leans on the bucket's own history early in the month.** Each bucket is measured against the same point in its last 6 months (spent so far ÷ usually spent by this day), and that ratio is shrunk back toward a normal month by how little of the month has happened: `w = day ÷ (day + 7)`. A week of the current month carries the same weight as the history, so the 2nd is mostly history, the 25th is mostly now, and by month end it has converged on what actually happened. On the numbers above: $748 and $424 instead of $2,424 and $2,094.
+- **A run-out date now has to be earned.** Already overspent, and sunk by a scheduled transaction, are facts and still show from day one. A run-out predicted from pace alone is an inference, and it's held back until a week of the month has gone by.
+- **New "Running hot" line at the foot of the card** for buckets above their usual pace that it's still too early to call, with how far above they are. The signal without the alarm.
+- The "Why" column says what the month is heading for (`Heading for $612 this month`) rather than a daily rate fitted to a few days.
+
 ## 0.35.2 — 2026-11-30
 
 ### Tennessee
